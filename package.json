@@ -1,8 +1,9 @@
 {
-  "name": "draw",
+  "name": "malen",
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "bun src/server.ts"
+    "start": "bun src/server.ts",
+    "android": "bun android/build.ts"
   }
 }

@@ -68,23 +68,24 @@
   #heartBtn svg, #apkBtn svg, #closeDonate svg { width:100%; height:100%; }
   #grid { clear:both; }
   #donate { position:fixed; inset:0; z-index:12; background:#1b2a6bcc; display:flex; align-items:center; justify-content:center; padding:16px; }
-  #donate .card { position:relative; width:min(420px, 100%); max-height:100%; overflow:auto; touch-action:pan-y; background:#fff;
-                  border:5px solid var(--navy); border-radius:30px; padding:22px 22px 14px; box-shadow:0 8px 0 var(--navy);
-                  color:var(--navy); font-family:ui-rounded,"Trebuchet MS",system-ui,sans-serif; text-align:center; user-select:text; -webkit-user-select:text; }
+  #donate .card { position:relative; width:min(420px,100%); max-height:100%; overflow:auto; touch-action:pan-y; background:#fff; border:5px solid var(--navy);
+                  border-radius:30px; padding:22px 22px 14px; box-shadow:0 8px 0 var(--navy); color:var(--navy); text-align:center;
+                  user-select:text; -webkit-user-select:text; }
   #donate .card * { user-select:text; -webkit-user-select:text; }
   #donate .cup { display:block; width:72px; height:72px; margin:0 auto 4px; }
   #donateNote { margin:8px 0; font-weight:700; }
-  #gate p { margin:6px 0 12px; font-size:16px; }
+  #gate p { margin:6px 0 12px; font-size:16px; font-weight:700; }
   #gateQ { font-size:34px; font-weight:900; margin:4px 0 12px; }
   #gate .row { display:flex; gap:10px; justify-content:center; }
-  #gateA { width:120px; font:inherit; font-size:28px; font-weight:800; text-align:center; color:var(--navy);
-           border:4px solid var(--navy); border-radius:16px; padding:6px; }
+  #gateA { width:120px; font:inherit; font-size:28px; font-weight:800; text-align:center; color:var(--navy); border:4px solid var(--navy); border-radius:16px; padding:6px; }
   #gate button[type=submit] { font:inherit; font-size:22px; font-weight:900; color:#fff; background:#2fc65a; border:4px solid var(--navy);
                               border-radius:16px; padding:0 20px; box-shadow:0 4px 0 var(--navy); cursor:pointer; }
   #gate.wrong #gateA { border-color:#e03131; animation:shake .35s; }
   @keyframes shake { 25% { transform:translateX(-8px) } 75% { transform:translateX(8px) } }
-  #closeDonate { position:absolute; top:10px; right:10px; width:48px; height:48px; border-radius:50%; border:4px solid var(--navy);
-                 background:#fff; padding:7px; cursor:pointer; }
+  #closeDonate { position:absolute; top:10px; right:10px; width:48px; height:48px; min-width:0; padding:7px; border-radius:50%;
+                 border:4px solid var(--navy); background:#fff; box-shadow:none; cursor:pointer; }
+  #closeDonate svg { width:100%; height:100%; }
+  #donate .card { font-family:ui-rounded,"Trebuchet MS",system-ui,sans-serif; }  /* draw has no global body font */
   #fsPrompt { position:fixed; inset:0; z-index:20; background:#1b2a6b99; display:flex; align-items:center; justify-content:center; }
   #fsPrompt .card { position:relative; background:linear-gradient(160deg,#7be0ff,#b6a6ff 55%,#ffb3e6); border:5px solid var(--navy);
                     border-radius:32px; padding:28px 36px; box-shadow:0 8px 0 var(--navy); animation:pop .35s ease-out; }
@@ -157,8 +158,8 @@
 
 <div id="picker" hidden>
   <div class="box">
-    <button id="heartBtn" hidden aria-label="Buy me a coffee"><svg viewBox="0 0 48 48" stroke="#1b2a6b" stroke-width="4" stroke-linejoin="round"><path d="M24 41 C10 31 4 24 4 16 C4 9 9 5 15 5 C19 5 22 7 24 11 C26 7 29 5 33 5 C39 5 44 9 44 16 C44 24 38 31 24 41 Z" fill="#ff4d8d"/></svg></button>
-    <a id="apkBtn" hidden href="malen.apk" download="malen.apk" aria-label="Android-App herunterladen" title="Android-App herunterladen"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M24 7 V31 M13 21 L24 32 L35 21 M9 41 H39"/></svg></a>
+    <button id="heartBtn" hidden data-i18n-label="donate"><svg viewBox="0 0 48 48" stroke="#1b2a6b" stroke-width="4" stroke-linejoin="round"><path d="M24 41 C10 31 4 24 4 16 C4 9 9 5 15 5 C19 5 22 7 24 11 C26 7 29 5 33 5 C39 5 44 9 44 16 C44 24 38 31 24 41 Z" fill="#ff4d8d"/></svg></button>
+    <a id="apkBtn" hidden href="malen.apk" download="malen.apk" data-i18n-label="apk"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M24 7 V31 M13 21 L24 32 L35 21 M9 41 H39"/></svg></a>
     <button id="closePicker" aria-label="Schließen"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round"><path d="M13 13 L35 35 M35 13 L13 35"/></svg></button>
     <div id="grid"></div>
   </div>
@@ -166,16 +167,16 @@
 
 <div id="donate" hidden>
   <div class="card">
-    <button id="closeDonate" aria-label="Schließen"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round"><path d="M13 13 L35 35 M35 13 L13 35"/></svg></button>
+    <button id="closeDonate" data-i18n-label="close"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round"><path d="M13 13 L35 35 M35 13 L13 35"/></svg></button>
     <svg class="cup" viewBox="0 0 64 64" stroke="#1b2a6b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
       <path d="M24 6 C20 10 28 12 24 18 M34 6 C30 10 38 12 34 18" fill="none"/>
       <path d="M10 24 H48 V40 C48 50 40 56 29 56 C18 56 10 50 10 40 Z" fill="#c08457"/>
       <path d="M48 28 C58 28 58 42 47 42" fill="none"/><path d="M28 34 C24 30 18 34 24 40 L28 44 L32 40 C38 34 32 30 28 34 Z" fill="#ff4d8d" stroke-width="2.5"/></svg>
     <form id="gate" autocomplete="off">
-      <p>For grown-ups: solve this to continue.</p>
+      <p data-i18n="gate"></p>
       <div id="gateQ"></div>
       <div class="row">
-        <input id="gateA" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" aria-label="Answer">
+        <input id="gateA" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" data-i18n-label="answer">
         <button type="submit">OK</button>
       </div>
     </form>
@@ -190,6 +191,18 @@
 "use strict";
 // Running inside the Android WebView wrapper (android/): no service worker, no full-screen prompt, no APK download.
 const androidApp = !!window.AndroidBridge;
+// ---- UI strings (de/en); data-i18n sets textContent, data-i18n-label sets aria-label + title ----
+const STRINGS = {
+  de: { apk: "Android-App herunterladen", donate: "Spendiere uns einen Kaffee", close: "Schließen", answer: "Antwort",
+        gate: "Für Erwachsene: Löse die Aufgabe, um fortzufahren.", offline: "Du bist offline. Verbinde dich mit dem Internet, um zu spenden.",
+        loading: "Lädt…", failed: "PayPal konnte nicht geladen werden. Bitte später erneut versuchen." },
+  en: { apk: "Download the Android app", donate: "Buy me a coffee", close: "Close", answer: "Answer",
+        gate: "For grown-ups: solve this to continue.", offline: "You're offline. Connect to the internet to donate.",
+        loading: "Loading…", failed: "PayPal couldn't be loaded. Please try again later." },
+};
+const T = STRINGS[document.documentElement.lang] || STRINGS.en;
+for (const e of document.querySelectorAll("[data-i18n]")) e.textContent = T[e.dataset.i18n];
+for (const e of document.querySelectorAll("[data-i18n-label]")) { e.setAttribute("aria-label", T[e.dataset.i18nLabel]); e.title = T[e.dataset.i18nLabel]; }
 const W = 2400, H = 1800;
 const TEMPLATES = ["unicorn", "garden", "sea", "castle", "dinosaur", "space", "farm", "butterfly", "train", "jungle",
                    // CC0 / public domain, see public/templates/CREDITS.md
@@ -518,25 +531,25 @@ $("tplBtn").addEventListener("click", openPicker);
 $("closePicker").addEventListener("click", closePicker);
 $("picker").addEventListener("click", e => { if (e.target.id === "picker") closePicker(); });
 
-/* ---------- donate (PayPal hosted button, loaded only on demand so the app stays offline-first) ---------- */
+// ---- donate: PayPal hosted button, loaded only after a parent gate so the app stays offline-first ----
 const PAYPAL_SDK = "https://www.paypal.com/sdk/js?client-id=BAA3I7Ebq_jrRrnlIQTorf96Vylh95OQRNrqVHNIKrAZwR_W_TSGVwxmFpKQHdeP5y6_VcXKmOZ57oqBc8&components=hosted-buttons&disable-funding=venmo&currency=EUR";
+const PAYPAL_PAGE = "https://www.paypal.com/ncp/payment/7TRVZVKH42ZM6";
 let paypalState = "idle";   // idle | loading | ready
-function donateNote(text) { $("donateNote").textContent = text; $("donateNote").hidden = !text; }
+const donateNote = text => { $("donateNote").textContent = text; $("donateNote").hidden = !text; };
 function loadPaypal() {
   if (paypalState !== "idle") return;
-  if (!navigator.onLine) return donateNote("You're offline. Connect to the internet to donate.");
-  paypalState = "loading"; donateNote("Loading…");
+  if (!navigator.onLine) return donateNote(T.offline);
+  paypalState = "loading"; donateNote(T.loading);
+  const fail = () => { paypalState = "idle"; donateNote(T.failed); };
   const s = document.createElement("script");
   s.src = PAYPAL_SDK;
   s.onload = () => {
     paypal.HostedButtons({ hostedButtonId: "7TRVZVKH42ZM6" }).render("#paypal-container-7TRVZVKH42ZM6")
-      .then(() => { paypalState = "ready"; donateNote(""); })
-      .catch(() => { paypalState = "idle"; donateNote("PayPal couldn't be loaded. Please try again later."); });
+      .then(() => { paypalState = "ready"; donateNote(""); }).catch(fail);
   };
-  s.onerror = () => { s.remove(); paypalState = "idle"; donateNote("PayPal couldn't be loaded. Please try again later."); };
+  s.onerror = () => { s.remove(); fail(); };
   document.head.append(s);
 }
-// Parent gate: a fresh multiplication every time the modal opens; PayPal only loads once it's solved.
 let gateAnswer = 0;
 function newQuestion() {
   const a = 3 + Math.floor(Math.random() * 7), b = 6 + Math.floor(Math.random() * 4);
@@ -551,14 +564,16 @@ function openDonate() {
   $("donate").hidden = false;
   $("gateA").focus();
 }
+const closeDonate = () => { $("gateA").blur(); $("donate").hidden = true; };
 $("gate").addEventListener("submit", e => {
   e.preventDefault();
-  if (Number($("gateA").value.trim()) === gateAnswer && $("gateA").value.trim() !== "") {
+  const v = $("gateA").value.trim();
+  if (v !== "" && Number(v) === gateAnswer) {
     $("gateA").blur();
     if (androidApp) {
       // The WebView can't render the PayPal SDK button; open PayPal's hosted page in the system browser instead.
       closeDonate();
-      window.AndroidBridge.openUrl("https://www.paypal.com/ncp/payment/7TRVZVKH42ZM6");
+      window.AndroidBridge.openUrl(PAYPAL_PAGE);
       return;
     }
     $("gate").hidden = true; $("pay").hidden = false;
@@ -568,16 +583,15 @@ $("gate").addEventListener("submit", e => {
     newQuestion();
   }
 });
-const closeDonate = () => { $("gateA").blur(); $("donate").hidden = true; };
 $("heartBtn").addEventListener("click", openDonate);
-// Donations only on the real deployment: served over HTTPS or running under the service worker.
-const showHeart = () => { $("heartBtn").hidden = !(location.protocol === "https:" || navigator.serviceWorker?.controller); };
+$("closeDonate").addEventListener("click", closeDonate);
+$("donate").addEventListener("click", e => { if (e.target.id === "donate") closeDonate(); });
+// Donations only on the real deployment: inside the APK, or served over HTTPS / running under the service worker.
+const showHeart = () => { $("heartBtn").hidden = !(androidApp || location.protocol === "https:" || navigator.serviceWorker?.controller); };
 navigator.serviceWorker?.addEventListener("controllerchange", showHeart);
 showHeart();
 // The APK only exists where it was built (GitHub Pages CI, or a local `bun android/build.ts`), so probe for it.
 if (!androidApp) fetch("malen.apk", { method: "HEAD" }).then(r => { $("apkBtn").hidden = !r.ok; }).catch(() => {});
-$("closeDonate").addEventListener("click", closeDonate);
-$("donate").addEventListener("click", e => { if (e.target.id === "donate") closeDonate(); });
 
 async function loadTemplate(id) {
   tplId = id;

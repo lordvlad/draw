@@ -20,4 +20,4 @@ const server = Bun.serve({
   },
 });
 
-console.log(`draw listening on http://${server.hostname}:${server.port}`);
+console.log(`malen listening on http://${server.hostname}:${server.port}`);

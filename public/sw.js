@@ -1,9 +1,12 @@
-const CACHE = "malen-v12";
+// CI stamps BUILD with the commit hash so every deploy gets a fresh cache; bump it by hand when editing locally.
+const BUILD = "dev";
+const CACHE = "malen-" + BUILD;
+// Everything the app needs offline. Add new files (images, fonts, ...) here.
 const TEMPLATES = ["unicorn", "garden", "sea", "castle", "dinosaur", "space", "farm", "butterfly", "train", "jungle",
                    "octopus", "koala", "giraffe", "sheep", "panda", "reindeer", "pumpkin", "xmastree", "icecream", "rainbow", "rescue",
                    "snowman", "bunny", "beach", "autumn", "ghost"];
 const ASSETS = ["./", "index.html", "manifest.webmanifest", "icon.svg", ...TEMPLATES.map(t => `templates/${t}.svg`)];
-// cache: "reload"/"no-cache" bypass the browser's HTTP cache, so an update never re-caches an old file.
+// cache: "reload" bypasses the browser's HTTP cache, so an update never re-caches an old file.
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
