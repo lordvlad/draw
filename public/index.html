@@ -73,7 +73,9 @@
                   user-select:text; -webkit-user-select:text; }
   #donate .card * { user-select:text; -webkit-user-select:text; }
   #donate .cup { display:block; width:72px; height:72px; margin:0 auto 4px; }
-  #donateNote { margin:8px 0; font-weight:700; }
+  #kofiLink { display:inline-block; margin:12px 0 6px; padding:.4em 1.2em; font-size:22px; font-weight:900; color:#fff; background:#ff5e5b; border:4px solid var(--navy);
+              border-radius:999px; box-shadow:0 5px 0 var(--navy); text-decoration:none; }
+  #kofiLink:active { transform:translateY(4px); box-shadow:0 1px 0 var(--navy); }
   #gate p { margin:6px 0 12px; font-size:16px; font-weight:700; }
   #gateQ { font-size:34px; font-weight:900; margin:4px 0 12px; }
   #gate .row { display:flex; gap:10px; justify-content:center; }
@@ -181,8 +183,7 @@
       </div>
     </form>
     <div id="pay" hidden>
-      <div id="paypal-container-7TRVZVKH42ZM6"></div>
-      <p id="donateNote" hidden></p>
+      <a id="kofiLink" href="https://ko-fi.com/waldemarreusch" target="_blank" rel="noopener noreferrer" data-i18n="kofi"></a>
     </div>
   </div>
 </div>
@@ -193,12 +194,10 @@
 const androidApp = !!window.AndroidBridge;
 // ---- UI strings (de/en); data-i18n sets textContent, data-i18n-label sets aria-label + title ----
 const STRINGS = {
-  de: { apk: "Android-App herunterladen", donate: "Spendiere uns einen Kaffee", close: "Schließen", answer: "Antwort",
-        gate: "Für Erwachsene: Löse die Aufgabe, um fortzufahren.", offline: "Du bist offline. Verbinde dich mit dem Internet, um zu spenden.",
-        loading: "Lädt…", failed: "PayPal konnte nicht geladen werden. Bitte später erneut versuchen." },
-  en: { apk: "Download the Android app", donate: "Buy me a coffee", close: "Close", answer: "Answer",
-        gate: "For grown-ups: solve this to continue.", offline: "You're offline. Connect to the internet to donate.",
-        loading: "Loading…", failed: "PayPal couldn't be loaded. Please try again later." },
+  de: { apk: "Android-App herunterladen", donate: "Spendiere uns einen Kaffee", kofi: "Auf Ko-fi unterstützen", close: "Schließen", answer: "Antwort",
+        gate: "Für Erwachsene: Löse die Aufgabe, um fortzufahren." },
+  en: { apk: "Download the Android app", donate: "Buy me a coffee", kofi: "Support on Ko-fi", close: "Close", answer: "Answer",
+        gate: "For grown-ups: solve this to continue." },
 };
 const T = STRINGS[document.documentElement.lang] || STRINGS.en;
 for (const e of document.querySelectorAll("[data-i18n]")) e.textContent = T[e.dataset.i18n];
@@ -531,25 +530,7 @@ $("tplBtn").addEventListener("click", openPicker);
 $("closePicker").addEventListener("click", closePicker);
 $("picker").addEventListener("click", e => { if (e.target.id === "picker") closePicker(); });
 
-// ---- donate: PayPal hosted button, loaded only after a parent gate so the app stays offline-first ----
-const PAYPAL_SDK = "https://www.paypal.com/sdk/js?client-id=BAA3I7Ebq_jrRrnlIQTorf96Vylh95OQRNrqVHNIKrAZwR_W_TSGVwxmFpKQHdeP5y6_VcXKmOZ57oqBc8&components=hosted-buttons&disable-funding=venmo&currency=EUR";
-const PAYPAL_PAGE = "https://www.paypal.com/ncp/payment/7TRVZVKH42ZM6";
-let paypalState = "idle";   // idle | loading | ready
-const donateNote = text => { $("donateNote").textContent = text; $("donateNote").hidden = !text; };
-function loadPaypal() {
-  if (paypalState !== "idle") return;
-  if (!navigator.onLine) return donateNote(T.offline);
-  paypalState = "loading"; donateNote(T.loading);
-  const fail = () => { paypalState = "idle"; donateNote(T.failed); };
-  const s = document.createElement("script");
-  s.src = PAYPAL_SDK;
-  s.onload = () => {
-    paypal.HostedButtons({ hostedButtonId: "7TRVZVKH42ZM6" }).render("#paypal-container-7TRVZVKH42ZM6")
-      .then(() => { paypalState = "ready"; donateNote(""); }).catch(fail);
-  };
-  s.onerror = () => { s.remove(); fail(); };
-  document.head.append(s);
-}
+// ---- donate: Ko-fi page, shown only after a parent gate (the link in #pay; inside the APK it opens in the system browser) ----
 let gateAnswer = 0;
 function newQuestion() {
   const a = 3 + Math.floor(Math.random() * 7), b = 6 + Math.floor(Math.random() * 4);
@@ -571,13 +552,12 @@ $("gate").addEventListener("submit", e => {
   if (v !== "" && Number(v) === gateAnswer) {
     $("gateA").blur();
     if (androidApp) {
-      // The WebView can't render the PayPal SDK button; open PayPal's hosted page in the system browser instead.
+      // The WebView must not navigate away from the app: hand the Ko-fi page to the system browser instead.
       closeDonate();
-      window.AndroidBridge.openUrl(PAYPAL_PAGE);
+      window.AndroidBridge.openUrl($("kofiLink").href);
       return;
     }
     $("gate").hidden = true; $("pay").hidden = false;
-    loadPaypal();
   } else {
     $("gate").classList.remove("wrong"); void $("gate").offsetWidth; $("gate").classList.add("wrong");
     newQuestion();

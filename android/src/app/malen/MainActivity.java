@@ -26,7 +26,7 @@ import java.io.InputStream;
  * Minimal WebView shell around the bundled web app (assets/).
  * The assets are served from a fake https origin instead of file:// so the page can use IndexedDB/localStorage,
  * read canvas pixels and fetch its own files like it does on the web.
- * The page sees window.AndroidBridge: isApp(), setKeepScreenOn(bool), vibrate(ms), openUrl(paypalUrl).
+ * The page sees window.AndroidBridge: isApp(), setKeepScreenOn(bool), vibrate(ms), openUrl(kofiUrl).
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.malen.local";
@@ -155,10 +155,10 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) {}
         }
 
-        /** Opens PayPal's donation page in the system browser; nothing else may leave the app. */
+        /** Opens the Ko-fi donation page in the system browser; nothing else may leave the app. */
         @JavascriptInterface
         public void openUrl(final String url) {
-            if (url == null || !url.startsWith("https://www.paypal.com/")) return;
+            if (url == null || !url.equals("https://ko-fi.com/waldemarreusch")) return;
             runOnUiThread(new Runnable() {
                 @Override public void run() {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) {}
