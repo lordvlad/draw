@@ -1,8 +1,22 @@
 package com.github.lordvlad.draw;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ContentProvider;
+import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.database.MatrixCursor;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
+import android.os.Environment;
+import android.os.ParcelFileDescriptor;
+import android.provider.MediaStore;
+import android.provider.OpenableColumns;
+import android.util.Base64;
+import android.widget.Toast;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.VibrationEffect;
@@ -20,13 +34,18 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.IOException;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 
 /**
  * Minimal WebView shell around the bundled web app (assets/).
  * The assets are served from a fake https origin instead of file:// so the page can use IndexedDB/localStorage,
  * read canvas pixels and fetch its own files like it does on the web.
- * The page sees window.AndroidBridge: isApp(), setKeepScreenOn(bool), vibrate(ms), openUrl(kofiUrl).
+ * The page sees window.AndroidBridge: isApp(), setKeepScreenOn(bool), vibrate(ms), openUrl(kofiUrl),
+ * saveImage(base64Png, name) → Pictures/Malen, shareImage(base64Png, name) → system share sheet.
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.malen.local";
@@ -35,6 +54,9 @@ public class MainActivity extends Activity {
     /** Touch-heavy apps (drawing, games): no long-press selection/haptics and no pinch-zoom of the page. */
     private static final boolean KIOSK_TOUCH = true;
     private WebView web;
+    /** Picture waiting for the storage permission (Android 8/9 only). */
+    private byte[] pendingPng;
+    private String pendingName;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -141,7 +163,134 @@ public class MainActivity extends Activity {
         if (hasFocus && IMMERSIVE) hideSystemBars();
     }
 
+    private void toast(final String text) {
+        runOnUiThread(new Runnable() { @Override public void run() { Toast.makeText(MainActivity.this, text, Toast.LENGTH_SHORT).show(); } });
+    }
+
+    private static String safeName(String name) {
+        String n = name == null ? "" : name.replaceAll("[^A-Za-z0-9._-]", "");
+        return n.endsWith(".png") ? n : "malen.png";
+    }
+
+    /** Android 10+: MediaStore, no permission. Android 8/9: public Pictures dir, needs WRITE_EXTERNAL_STORAGE. */
+    private void savePicture(byte[] png, String name) throws IOException {
+        if (Build.VERSION.SDK_INT >= 29) {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            v.put(MediaStore.MediaColumns.MIME_TYPE, "image/png");
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Malen");
+            v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) throw new IOException("MediaStore insert failed");
+            try (OutputStream out = getContentResolver().openOutputStream(uri)) { out.write(png); }
+            v.clear();
+            v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            getContentResolver().update(uri, v, null, null);
+        } else {
+            @SuppressWarnings("deprecation")
+            File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Malen");
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("mkdir failed");
+            File f = new File(dir, name);
+            try (OutputStream out = new FileOutputStream(f)) { out.write(png); }
+            MediaScannerConnection.scanFile(this, new String[] { f.getPath() }, new String[] { "image/png" }, null);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        final byte[] png = pendingPng; final String name = pendingName;
+        pendingPng = null; pendingName = null;
+        if (png == null) return;
+        if (results.length == 0 || results[0] != PackageManager.PERMISSION_GRANTED) { toast("Speichern nicht erlaubt"); return; }
+        new Thread(new Runnable() { @Override public void run() {
+            try { savePicture(png, name); toast("Bild gespeichert"); } catch (Exception e) { toast("Speichern fehlgeschlagen"); }
+        } }).start();
+    }
+
+    /**
+     * Serves shared pictures from cacheDir/share to the app chosen in the share sheet (androidx FileProvider isn't
+     * available in this Gradle-free build). Read-only, not exported; access comes only from the per-intent URI grant.
+     */
+    public static class ShareProvider extends ContentProvider {
+        static final String AUTHORITY = "com.github.lordvlad.draw.share";
+
+        static File dir(Context c) { return new File(c.getCacheDir(), "share"); }
+
+        private File file(Uri uri) throws FileNotFoundException {
+            File f = new File(dir(getContext()), safeName(uri.getLastPathSegment()));
+            if (!f.isFile()) throw new FileNotFoundException(uri.toString());
+            return f;
+        }
+
+        @Override public boolean onCreate() { return true; }
+        @Override public String getType(Uri uri) { return "image/png"; }
+
+        @Override
+        public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+            return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.MODE_READ_ONLY);
+        }
+
+        @Override
+        public Cursor query(Uri uri, String[] projection, String selection, String[] args, String sort) {
+            String[] cols = projection != null ? projection : new String[] { OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE };
+            MatrixCursor c = new MatrixCursor(cols);
+            File f;
+            try { f = file(uri); } catch (FileNotFoundException e) { return c; }
+            Object[] row = new Object[cols.length];
+            for (int i = 0; i < cols.length; i++) {
+                if (OpenableColumns.DISPLAY_NAME.equals(cols[i])) row[i] = f.getName();
+                else if (OpenableColumns.SIZE.equals(cols[i])) row[i] = f.length();
+            }
+            c.addRow(row);
+            return c;
+        }
+
+        @Override public Uri insert(Uri uri, ContentValues values) { throw new UnsupportedOperationException(); }
+        @Override public int delete(Uri uri, String sel, String[] args) { throw new UnsupportedOperationException(); }
+        @Override public int update(Uri uri, ContentValues v, String sel, String[] args) { throw new UnsupportedOperationException(); }
+    }
+
     private class Bridge {
+        /** Saves the finished picture to the gallery. Returns false if it is waiting for permission or failed. */
+        @JavascriptInterface
+        public boolean saveImage(String base64, String name) {
+            byte[] png = Base64.decode(base64, Base64.DEFAULT);
+            String n = safeName(name);
+            if (Build.VERSION.SDK_INT < 29 && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                pendingPng = png; pendingName = n;
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    requestPermissions(new String[] { android.Manifest.permission.WRITE_EXTERNAL_STORAGE }, 1);
+                } });
+                return false;
+            }
+            try { savePicture(png, n); toast("Bild gespeichert"); return true; }
+            catch (Exception e) { toast("Speichern fehlgeschlagen"); return false; }
+        }
+
+        /** Opens the system share sheet with the picture. */
+        @JavascriptInterface
+        public void shareImage(String base64, String name) {
+            try {
+                File dir = ShareProvider.dir(MainActivity.this);
+                File[] old = dir.listFiles();
+                if (old != null) for (File f : old) f.delete();  // keep only the latest shared picture
+                if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("mkdir failed");
+                String n = safeName(name);
+                try (OutputStream out = new FileOutputStream(new File(dir, n))) { out.write(Base64.decode(base64, Base64.DEFAULT)); }
+                final Uri uri = Uri.parse("content://" + ShareProvider.AUTHORITY + "/" + n);
+                final Intent send = new Intent(Intent.ACTION_SEND)
+                    .setType("image/png")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                send.setClipData(ClipData.newRawUri(null, uri));  // lets the chooser pass the read grant on
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    try { startActivity(Intent.createChooser(send, null)); } catch (Exception e) { toast("Teilen nicht möglich"); }
+                } });
+            } catch (Exception e) {
+                toast("Teilen nicht möglich");
+            }
+        }
+
         @JavascriptInterface
         public boolean isApp() { return true; }
 

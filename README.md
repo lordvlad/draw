@@ -11,6 +11,8 @@ Kids' drawing PWA for touch screens. Bun static server, no dependencies, no buil
 
 Controls: one finger draws, two fingers zoom and pan (mouse: wheel zooms, right-drag pans). The drawing is saved in IndexedDB.
 
+View mode: the eye button (next to the template button) hides tools, colours and the trash and shows save + share; one finger then pans. Save downloads a 2400×1800 PNG of the finished picture; share opens the native share sheet (Web Share with files, hidden where the browser can't share files). In the Android app both go through the bridge: `saveImage` writes to `Pictures/Malen` (MediaStore on Android 10+, storage permission on 8/9) and `shareImage` sends the PNG via `MainActivity$ShareProvider` to the system share sheet.
+
 Donations: the heart in the template picker opens a "Buy me a coffee" modal. It only appears over HTTPS or under the service worker and is gated behind a random multiplication for grown-ups; after the gate it shows a link to https://ko-fi.com/waldemarreusch (opened in the system browser inside the Android app). No third-party script is loaded.
 
 ## Android app

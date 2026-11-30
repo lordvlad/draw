@@ -22,6 +22,14 @@
   .btn svg { width:40px; height:40px; }
   #tplBtn { top:calc(10px + env(safe-area-inset-top)); left:calc(10px + env(safe-area-inset-left)); background:#ffe066; }
   #clearBtn { top:calc(10px + env(safe-area-inset-top)); right:calc(10px + env(safe-area-inset-right)); background:#ff8787; }
+  #viewBtn { top:calc(10px + env(safe-area-inset-top)); left:calc(84px + env(safe-area-inset-left)); background:#a5d8ff; }
+  #shareBtn { top:calc(10px + env(safe-area-inset-top)); right:calc(10px + env(safe-area-inset-right)); background:#ffc9de; }
+  #saveBtn { top:calc(10px + env(safe-area-inset-top)); right:calc(84px + env(safe-area-inset-right)); background:#b2f2bb; }
+  #saveBtn.done, #shareBtn.done { background:#69db7c; }
+  /* View mode: just the picture. Tools, colours and the trash give way to save + share. */
+  body.viewing #tools, body.viewing #palette, body.viewing #clearBtn, body.viewing #confirm { display:none; }
+  body:not(.viewing) #saveBtn, body:not(.viewing) #shareBtn, body:not(.viewing) #viewBtn .back, body.viewing #viewBtn .eye { display:none; }
+  body.viewing #view { cursor:grab; }
   #tools { position:fixed; left:calc(10px + env(safe-area-inset-left)); top:50%; transform:translateY(-50%); margin-top:32px;
            display:flex; flex-direction:column; gap:10px; z-index:4; }
   #tools button { position:relative; width:min(68px, calc((100dvh - 130px) / 4 - 10px)); aspect-ratio:1; border-radius:22px; border:4px solid var(--navy);
@@ -114,6 +122,21 @@
 <button id="clearBtn" class="btn" aria-label="Alles löschen">
   <svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
     <path d="M8 13 H40 M19 13 V8 H29 V13" /><path d="M11 13 L13.5 42 H34.5 L37 13" fill="#fff"/><path d="M20 20 V35 M28 20 V35"/></svg>
+</button>
+<button id="viewBtn" class="btn" aria-label="Anschauen">
+  <svg class="eye" viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M3 24 C10 12 17 9 24 9 C31 9 38 12 45 24 C38 36 31 39 24 39 C17 39 10 36 3 24 Z" fill="#fff"/>
+    <circle cx="24" cy="24" r="8" fill="#4dabf7"/><circle cx="24" cy="24" r="2.5" fill="#1b2a6b" stroke="none"/></svg>
+  <svg class="back" viewBox="0 0 48 48" stroke="#1b2a6b" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M33 6 L42 15 L17 40 L8 31 Z" fill="#ffd43b"/><path d="M8 31 L17 40 L6 43 Z" fill="var(--c)"/><path d="M29 10 L38 19"/></svg>
+</button>
+<button id="saveBtn" class="btn" aria-label="Bild speichern">
+  <svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M24 5 V29 M14 19 L24 29 L34 19"/><path d="M6 30 V40 C6 42 7 43 9 43 H39 C41 43 42 42 42 40 V30"/></svg>
+</button>
+<button id="shareBtn" class="btn" aria-label="Bild teilen">
+  <svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M16 21 L32 12 M16 27 L32 36"/><circle cx="11" cy="24" r="6" fill="#fff"/><circle cx="37" cy="10" r="6" fill="#fff"/><circle cx="37" cy="38" r="6" fill="#fff"/></svg>
 </button>
 
 <div id="tools">
@@ -234,12 +257,14 @@ const savePrefs = () => localStorage.setItem("malen-prefs", JSON.stringify({ too
 /* ---------- view transform ---------- */
 let scale = 1, tx = 0, ty = 0, fitScale = 1, dpr = 1, dirty = false;
 function fit() {
-  const vw = innerWidth, vh = innerHeight;
-  const left = $("tools").getBoundingClientRect().right + 12;
-  const right = vw - $("palette").getBoundingClientRect().left + 12;
-  const aw = Math.max(100, vw - left - right), ah = Math.max(100, vh - 16);
+  const vw = innerWidth, vh = innerHeight, viewing = document.body.classList.contains("viewing");
+  // Drawing: fit between the tool column and the palette. Viewing: full width below the top buttons.
+  const left = viewing ? 12 : $("tools").getBoundingClientRect().right + 12;
+  const right = viewing ? 12 : vw - $("palette").getBoundingClientRect().left + 12;
+  const top = viewing ? $("tplBtn").getBoundingClientRect().bottom + 12 : 8;
+  const aw = Math.max(100, vw - left - right), ah = Math.max(100, vh - top - 8);
   fitScale = scale = Math.min(aw / W, ah / H);
-  tx = left + (aw - W * scale) / 2; ty = (vh - H * scale) / 2;
+  tx = left + (aw - W * scale) / 2; ty = top + (ah - H * scale) / 2;
   redraw();
 }
 function resize() {
@@ -375,6 +400,7 @@ let gesture = null;        // { d0, m0:[x,y], s0, tx0, ty0 }
 let locked = false;        // after a pinch, ignore remaining fingers until all lift
 let tap = null;            // bucket candidate { id, x, y }
 let pan = null;            // mouse right/middle drag
+let drag = null;           // view mode one-finger pan { id, x, y }
 const mid2 = () => { const [a, b] = [...pts.values()]; return [(a.x + b.x) / 2, (a.y + b.y) / 2, Math.hypot(a.x - b.x, a.y - b.y)]; };
 
 view.addEventListener("pointerdown", e => {
@@ -384,11 +410,12 @@ view.addEventListener("pointerdown", e => {
   view.setPointerCapture(e.pointerId);
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pts.size === 1 && !locked) {
-    if (tool === "bucket") tap = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    if (viewing) drag = { id: e.pointerId, x: e.clientX, y: e.clientY };  // view mode: one finger pans, nothing is drawn
+    else if (tool === "bucket") tap = { id: e.pointerId, x: e.clientX, y: e.clientY };
     else startStroke(e.pointerId, e.clientX, e.clientY);
   } else if (pts.size === 2) {
     if (stroke) cancelStroke();
-    tap = null; locked = true;
+    tap = null; drag = null; locked = true;
     const [mx, my, d] = mid2();
     gesture = { d0: Math.max(d, 1), m0: [mx, my], s0: scale, tx0: tx, ty0: ty };
   }
@@ -408,6 +435,10 @@ view.addEventListener("pointermove", e => {
     for (const c of (evs.length ? evs : [e])) extendStroke(c.clientX, c.clientY);
     redraw();
   } else if (tap && tap.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 24) tap = null;
+  else if (drag && drag.id === e.pointerId) {
+    tx += e.clientX - drag.x; ty += e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+    clampView(); redraw();
+  }
 });
 function lift(e) {
   if (pan) { pan = null; return; }
@@ -415,6 +446,7 @@ function lift(e) {
   pts.delete(e.pointerId);
   if (stroke && stroke.id === e.pointerId) { e.type === "pointercancel" ? cancelStroke() : endStroke(); }
   if (tap && tap.id === e.pointerId) { if (e.type === "pointerup") bucket(tap.x, tap.y); tap = null; }
+  if (drag && drag.id === e.pointerId) drag = null;
   if (pts.size < 2) gesture = null;
   if (pts.size === 0) locked = false;
 }
@@ -518,7 +550,7 @@ function openPicker() {
       const b = document.createElement("button");
       b.dataset.id = id;
       b.innerHTML = id ? `<img src="templates/${id}.svg" alt="${id}" draggable="false">` : blankIcon;
-      b.addEventListener("click", async () => { closePicker(); pctx.clearRect(0, 0, W, H); fit(); await loadTemplate(id); scheduleSave(); });
+      b.addEventListener("click", async () => { closePicker(); setViewing(false); pctx.clearRect(0, 0, W, H); fit(); await loadTemplate(id); scheduleSave(); });
       grid.append(b);
     }
   }
@@ -528,6 +560,48 @@ function openPicker() {
 const closePicker = () => { $("picker").hidden = true; };
 $("tplBtn").addEventListener("click", openPicker);
 $("closePicker").addEventListener("click", closePicker);
+
+/* ---------- view mode: save + share ---------- */
+let viewing = false, picture = null;   // picture: Promise<Blob> of the finished image, rendered once per view
+function exportCanvas() {
+  const c = mk(), x = c.getContext("2d");
+  x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+  x.drawImage(paint, 0, 0);
+  if (tplAlpha) { x.globalCompositeOperation = "multiply"; x.drawImage(tpl, 0, 0); }
+  return c;
+}
+function setViewing(on) {
+  if (on === viewing) return;
+  viewing = on;
+  if (stroke) cancelStroke();
+  hideConfirm();
+  document.body.classList.toggle("viewing", on);
+  $("viewBtn").setAttribute("aria-label", on ? "Weitermalen" : "Anschauen");
+  // The drawing can't change while viewing, so render the image now: share() must run close to the tap
+  // (browsers require a recent user gesture), not after a slow encode.
+  picture = on && !androidApp ? new Promise(res => exportCanvas().toBlob(res, "image/png")) : null;
+  fit();
+}
+const pictureName = () => `malen-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.png`;
+const pictureBase64 = () => exportCanvas().toDataURL("image/png").split(",")[1];
+function flash(btn) { btn.classList.add("done"); setTimeout(() => btn.classList.remove("done"), 1200); }
+$("viewBtn").addEventListener("click", () => setViewing(!viewing));
+$("saveBtn").addEventListener("click", async () => {
+  if (androidApp) { if (window.AndroidBridge.saveImage(pictureBase64(), pictureName())) flash($("saveBtn")); return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(await picture); a.download = pictureName();
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  flash($("saveBtn"));
+});
+$("shareBtn").addEventListener("click", async () => {
+  if (androidApp) { window.AndroidBridge.shareImage(pictureBase64(), pictureName()); return; }
+  const file = new File([await picture], pictureName(), { type: "image/png" });
+  try { await navigator.share({ files: [file], title: "Malen" }); flash($("shareBtn")); }
+  catch (e) { if (e.name !== "AbortError") console.error(e); }
+});
+// Share needs file sharing (Web Share Level 2: Android/iOS browsers) or the Android app's bridge.
+$("shareBtn").hidden = !(androidApp || navigator.canShare?.({ files: [new File([new Blob()], "x.png", { type: "image/png" })] }));
 $("picker").addEventListener("click", e => { if (e.target.id === "picker") closePicker(); });
 
 // ---- donate: Ko-fi page, shown only after a parent gate (the link in #pay; inside the APK it opens in the system browser) ----
