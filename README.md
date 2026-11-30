@@ -26,6 +26,26 @@ The bundled `public/` files are served from a fake `https://appassets.malen.loca
 
 Signing: `android/malen-debug.keystore` (alias `malen`, password `android`, gitignored; override with `APP_KEYSTORE`). CI uses the repository secret `ANDROID_KEYSTORE_B64` (`base64 -w0 android/malen-debug.keystore`); without it every CI build gets a throwaway key and can't update an installed copy. The CI run number is the versionCode (`APP_VERSION_CODE`).
 
+## Google Play (app "Malblock", package `com.github.lordvlad.draw`)
+
+The Android package is `com.github.lordvlad.draw` and the app label "Malblock" (the web app and the sideload APK file are still called `malen`). `bun run bundle` (= `bun android/bundle.ts`) builds `android/dist/draw.aab`: aapt2 (proto) + javac + D8 + bundletool + jarsigner, no Gradle. It targets API 36 (Play's requirement for new apps and updates since 2026-08-31), needs a platform and build-tools >= 36 in the SDK, and downloads bundletool 1.18.3 to `$ANDROID_HOME/bundletool/` on first use. The sideload APK (`bun run android`) still targets 34.
+
+- **Upload key:** created on the first run as `android/draw-upload.keystore` (PKCS12, RSA 4096, alias `draw-upload`) with a random password in `android/upload-key.txt`; both gitignored, back them up. It differs from the APK debug key, so a Play install and the sideloaded APK can't update each other. `CI` must be unset for that first run (the script refuses to invent a key in CI).
+- **Edge-to-edge:** at target 35+ Android draws under the system bars. The app hides them (`IMMERSIVE`), so it needs no padding; `MainActivity` pads the page by the system-bar and cutout insets only when `IMMERSIVE` is off.
+- **Upload and checks:** `bun run play [--track internal|alpha|beta|production] [--status draft|completed] [--fraction 0.2] [--notes "..."] [--version-code N] [--dry-run]` talks to the Publishing API (service-account key in `PLAY_SERVICE_ACCOUNT_JSON`, or `~/.config/teeth/play-service-account.json`; the account needs access to this app under Users and permissions). `--dry-run` uploads, assigns and validates, then discards the edit; `--version-code` promotes an uploaded build without re-uploading. Play only takes drafts until an app was published once (the script falls back to a draft with a warning). Open testing (`beta`) and production are refused ("Precondition check failed") until every "Set up your app" task in Play Console is done.
+
+### Releases
+
+`.github/workflows/release.yml` runs on tags `v*` (the commit must be on `main`): `vX.Y.Z` goes to production (environment `play-production`, you approve the run), `vX.Y.Z-RC1` (any suffix) to the internal track (repo variable `PLAY_TEST_TRACK` = `alpha` for closed or `beta` for open testing) and creates a GitHub pre-release. versionName is the tag without `v`, versionCode `100 + run number`, release notes are the annotated tag message (`de-DE`, 500 characters). Optional repo variable `PLAY_ROLLOUT_FRACTION` (e.g. `0.2`) makes production a staged rollout. Secrets: `PLAY_UPLOAD_KEYSTORE_B64`, `PLAY_UPLOAD_KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON` (plus `ANDROID_KEYSTORE_B64` for the Pages APK).
+
+```bash
+git tag -a v1.0.0-RC1 -m "Release notes shown in Play" && git push origin v1.0.0-RC1
+```
+
+### Store listing
+
+`android/store/de-DE/` holds the German texts, the 512x512 icon, the 1024x500 feature graphic and four 1920x1080 screenshots of the real app (coloured with the app's own bucket tool). `bun run listing [--email <contact>] [--dry-run]` replaces the listing on Play with them. The privacy policy is `public/privacy.html`, published at https://lordvlad.github.io/draw/privacy.html (enter that URL in Play Console > App content > Privacy policy). Content rating, data safety, target audience and the other app-content forms have no API.
+
 ## Deploy
 
 ```bash

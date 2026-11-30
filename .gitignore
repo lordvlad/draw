@@ -5,3 +5,6 @@ android/assets/
 android/*.keystore
 *.b64.txt
 public/malen.apk
+android/dist/
+android/upload-key.txt
+*.aab

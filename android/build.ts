@@ -29,11 +29,11 @@ console.log("Linking APK with manifest and assets...");
 await $`${bt}/aapt2 link -I ${jar} --manifest AndroidManifest.xml -A assets --min-sdk-version 26 --target-sdk-version 34 --version-code ${version} --version-name 1.${version} -o build/base.apk build/res.zip --java build/gen`;
 
 console.log("Compiling Java sources...");
-await $`javac --release 11 -g -cp ${jar} -d build/classes src/app/malen/MainActivity.java build/gen/app/malen/R.java`;
+await $`javac --release 11 -g -cp ${jar} -d build/classes src/com/github/lordvlad/draw/MainActivity.java build/gen/com/github/lordvlad/draw/R.java`;
 
 console.log("Dexing...");
 // The build-tools d8 crashes on very new JDKs, so prefer the standalone R8 jar when present; otherwise use d8 (JDK 17 on CI).
-const classes = (await Array.fromAsync(new Bun.Glob("app/malen/*.class").scan({ cwd: "build/classes" }))).map(f => `build/classes/${f}`);
+const classes = (await Array.fromAsync(new Bun.Glob("com/github/lordvlad/draw/*.class").scan({ cwd: "build/classes" }))).map(f => `build/classes/${f}`);
 if (await Bun.file(`${sdk}/r8.jar`).exists()) {
   await $`java -cp ${sdk}/r8.jar com.android.tools.r8.D8 --release --min-api 26 --lib ${jar} --output build ${classes}`;
 } else {
