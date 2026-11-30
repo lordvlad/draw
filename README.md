@@ -15,6 +15,8 @@ View mode: the eye button (next to the template button) hides tools, colours and
 
 Donations: the heart in the template picker opens a "Buy me a coffee" modal. It only appears over HTTPS or under the service worker and is gated behind a random multiplication for grown-ups; after the gate it shows a link to https://ko-fi.com/waldemarreusch (opened in the system browser inside the Android app). No third-party script is loaded.
 
+Get the app: the download icon in the template picker (browser only) opens `public/guide.html`, an English/German tabbed guide (default from the browser language): join the Google group `waldemarreusch-beta-testers@googlegroups.com`, open the Play opt-in link, install; the direct `malen.apk` download is the alternative. The guide is not bundled into the APK/AAB.
+
 ## Android app
 
 `android/` wraps the web app in a full-screen WebView, built without Gradle like `../teeth` (aapt2, javac, d8, zipalign, apksigner; needs the Android SDK at `$ANDROID_HOME` or `/data/android-sdk`):

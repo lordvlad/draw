@@ -20,7 +20,7 @@ await rm("assets", { recursive: true, force: true });
 await mkdir("build/classes", { recursive: true });
 
 // Bundle the web app. sw.js, the APK itself and docs are left out: the WebView serves the assets directly.
-await cp("../public", "assets", { recursive: true, filter: src => !/(sw\.js|\.apk|\.md)$/.test(src) });
+await cp("../public", "assets", { recursive: true, filter: src => !/(sw\.js|guide\.html|\.apk|\.md)$/.test(src) });
 
 console.log("Compiling Android resources...");
 await $`${bt}/aapt2 compile --dir res -o build/res.zip`;

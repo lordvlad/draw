@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Malblock – Android app / Android-App</title>
+<style>
+  body { margin:0; font:17px/1.6 ui-rounded,"Trebuchet MS",system-ui,sans-serif; color:#1b2a6b; background:linear-gradient(160deg,#7be0ff,#b6a6ff 55%,#ffb3e6); min-height:100vh; }
+  main { max-width:720px; margin:0 auto; padding:24px 20px 48px; }
+  h1 { margin:8px 0 16px; font-size:30px; } h2 { font-size:22px; margin:20px 0 4px; }
+  [role=tablist] { display:flex; gap:10px; }
+  [role=tab] { font:inherit; font-weight:700; color:#1b2a6b; background:#fff; border:4px solid #1b2a6b; border-bottom:0; border-radius:16px 16px 0 0; padding:6px 18px; cursor:pointer; }
+  [role=tab][aria-selected=true] { background:#ffd60a; }
+  [role=tabpanel] { background:#fff; border:4px solid #1b2a6b; border-radius:0 24px 24px 24px; box-shadow:0 6px 0 #1b2a6b; padding:8px 24px 22px; }
+  [role=tabpanel][hidden] { display:none; }
+  a { color:#1b2a6b; } ol { padding-left:22px; } li { margin:8px 0; }
+  .btn { display:inline-block; padding:6px 16px; margin:2px 0; background:#ffd60a; border:3px solid #1b2a6b; border-radius:14px; box-shadow:0 3px 0 #1b2a6b; font-weight:700; text-decoration:none; }
+  .small { font-size:14px; opacity:.85; }
+  .back { display:inline-block; margin-top:20px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Malblock</h1>
+<div role="tablist" aria-label="Language / Sprache">
+  <button role="tab" id="tab-en" aria-controls="en" aria-selected="false">English</button>
+  <button role="tab" id="tab-de" aria-controls="de" aria-selected="false">Deutsch</button>
+</div>
+
+<section role="tabpanel" id="en" aria-labelledby="tab-en" lang="en" hidden>
+<h2>Get the Android app</h2>
+<p>The app is in a closed test on Google Play. You need an Android phone or tablet and a Google account. It takes three steps:</p>
+<ol>
+  <li><a class="btn" href="https://groups.google.com/g/waldemarreusch-beta-testers" target="_blank" rel="noopener noreferrer">Join the tester group</a><br>Use the same Google account you use in Google Play. It can take a few hours until Google Play knows you are in the group.</li>
+  <li><a class="btn" href="https://play.google.com/apps/testing/com.github.lordvlad.draw" target="_blank" rel="noopener noreferrer">Become a tester</a><br>Open this link while signed in with that account and tap "Become a tester". If it says the test is not available, wait a little and try again.</li>
+  <li><a class="btn" href="https://play.google.com/store/apps/details?id=com.github.lordvlad.draw" target="_blank" rel="noopener noreferrer">Install from Google Play</a><br>Updates then arrive automatically.</li>
+</ol>
+<h2>Alternative: install the APK directly</h2>
+<p><a class="btn" href="malen.apk" download="malen.apk">Download the APK</a></p>
+<p class="small">Open the file on your Android device and allow installing from this source when asked. The APK uses a different signature than the Google Play version: they cannot update each other, so uninstall one before installing the other, and APK installs get no automatic updates.</p>
+<a class="back" href="./">&larr; Back to the app</a>
+</section>
+
+<section role="tabpanel" id="de" aria-labelledby="tab-de" lang="de" hidden>
+<h2>Die Android-App bekommen</h2>
+<p>Die App läuft als geschlossener Test bei Google Play. Du brauchst ein Android-Handy oder -Tablet und ein Google-Konto. In drei Schritten:</p>
+<ol>
+  <li><a class="btn" href="https://groups.google.com/g/waldemarreusch-beta-testers" target="_blank" rel="noopener noreferrer">Der Testgruppe beitreten</a><br>Nimm dasselbe Google-Konto, das du auch in Google Play nutzt. Es kann einige Stunden dauern, bis Google Play weiß, dass du in der Gruppe bist.</li>
+  <li><a class="btn" href="https://play.google.com/apps/testing/com.github.lordvlad.draw" target="_blank" rel="noopener noreferrer">Tester werden</a><br>Öffne den Link mit diesem Konto und tippe auf „Tester werden“. Steht dort, der Test sei nicht verfügbar, warte etwas und versuche es erneut.</li>
+  <li><a class="btn" href="https://play.google.com/store/apps/details?id=com.github.lordvlad.draw" target="_blank" rel="noopener noreferrer">Bei Google Play installieren</a><br>Updates kommen danach automatisch.</li>
+</ol>
+<h2>Alternative: APK direkt installieren</h2>
+<p><a class="btn" href="malen.apk" download="malen.apk">APK herunterladen</a></p>
+<p class="small">Öffne die Datei auf deinem Android-Gerät und erlaube bei Nachfrage die Installation aus dieser Quelle. Die APK hat eine andere Signatur als die Google-Play-Version: Beide können sich nicht gegenseitig aktualisieren, deinstalliere also die eine, bevor du die andere installierst. Eine installierte APK bekommt keine automatischen Updates.</p>
+<a class="back" href="./">&larr; Zurück zur App</a>
+</section>
+</main>
+<script>
+(() => {
+  const tabs = [...document.querySelectorAll("[role=tab]")];
+  const show = lang => {
+    for (const t of tabs) {
+      const on = t.id === `tab-${lang}`;
+      t.setAttribute("aria-selected", on);
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+    }
+    document.documentElement.lang = lang;
+  };
+  for (const t of tabs) t.addEventListener("click", () => show(t.id.slice(4)));
+  // arrow keys move between the two tabs
+  document.querySelector("[role=tablist]").addEventListener("keydown", e => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const next = tabs[(tabs.indexOf(document.activeElement) + 1) % tabs.length];
+    show(next.id.slice(4)); next.focus();
+  });
+  const prefs = navigator.languages?.length ? navigator.languages : [navigator.language];
+  const first = prefs.map(l => l.slice(0, 2).toLowerCase()).find(l => l === "de" || l === "en");
+  show(first || "en");
+})();
+</script>
+</body>
+</html>

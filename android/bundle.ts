@@ -72,7 +72,7 @@ await mkdir("build/aab/classes", { recursive: true });
 await mkdir("dist", { recursive: true });
 await rm("assets", { recursive: true, force: true });
 // Bundle the web app. sw.js, the APK itself and docs are left out: the WebView serves the assets directly.
-await cp("../public", "assets", { recursive: true, filter: src => !/(sw\.js|\.apk|\.md)$/.test(src) });
+await cp("../public", "assets", { recursive: true, filter: src => !/(sw\.js|guide\.html|\.apk|\.md)$/.test(src) });
 
 console.log("Compiling resources (proto format)...");
 await $`${bt}/aapt2 compile --dir res -o build/aab/res.zip`;

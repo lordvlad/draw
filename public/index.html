@@ -184,7 +184,7 @@
 <div id="picker" hidden>
   <div class="box">
     <button id="heartBtn" hidden data-i18n-label="donate"><svg viewBox="0 0 48 48" stroke="#1b2a6b" stroke-width="4" stroke-linejoin="round"><path d="M24 41 C10 31 4 24 4 16 C4 9 9 5 15 5 C19 5 22 7 24 11 C26 7 29 5 33 5 C39 5 44 9 44 16 C44 24 38 31 24 41 Z" fill="#ff4d8d"/></svg></button>
-    <a id="apkBtn" hidden href="malen.apk" download="malen.apk" data-i18n-label="apk"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M24 7 V31 M13 21 L24 32 L35 21 M9 41 H39"/></svg></a>
+    <a id="apkBtn" hidden href="guide.html" data-i18n-label="apk"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M24 7 V31 M13 21 L24 32 L35 21 M9 41 H39"/></svg></a>
     <button id="closePicker" aria-label="Schließen"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round"><path d="M13 13 L35 35 M35 13 L13 35"/></svg></button>
     <div id="grid"></div>
   </div>
@@ -217,9 +217,9 @@
 const androidApp = !!window.AndroidBridge;
 // ---- UI strings (de/en); data-i18n sets textContent, data-i18n-label sets aria-label + title ----
 const STRINGS = {
-  de: { apk: "Android-App herunterladen", donate: "Spendiere uns einen Kaffee", kofi: "Auf Ko-fi unterstützen", close: "Schließen", answer: "Antwort",
+  de: { apk: "Android-App holen", donate: "Spendiere uns einen Kaffee", kofi: "Auf Ko-fi unterstützen", close: "Schließen", answer: "Antwort",
         gate: "Für Erwachsene: Löse die Aufgabe, um fortzufahren." },
-  en: { apk: "Download the Android app", donate: "Buy me a coffee", kofi: "Support on Ko-fi", close: "Close", answer: "Answer",
+  en: { apk: "Get the Android app", donate: "Buy me a coffee", kofi: "Support on Ko-fi", close: "Close", answer: "Answer",
         gate: "For grown-ups: solve this to continue." },
 };
 const T = STRINGS[document.documentElement.lang] || STRINGS.en;
@@ -645,7 +645,7 @@ const showHeart = () => { $("heartBtn").hidden = !(androidApp || location.protoc
 navigator.serviceWorker?.addEventListener("controllerchange", showHeart);
 showHeart();
 // The APK only exists where it was built (GitHub Pages CI, or a local `bun android/build.ts`), so probe for it.
-if (!androidApp) fetch("malen.apk", { method: "HEAD" }).then(r => { $("apkBtn").hidden = !r.ok; }).catch(() => {});
+if (!androidApp) $("apkBtn").hidden = false;   // guide: Play beta group + APK alternative
 
 async function loadTemplate(id) {
   tplId = id;
