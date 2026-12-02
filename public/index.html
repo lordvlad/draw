@@ -75,8 +75,10 @@
             border:4px solid var(--navy); background:#b2f2bb; padding:9px; z-index:1; cursor:pointer; display:flex; }
   #heartBtn svg, #apkBtn svg, #closeDonate svg { width:100%; height:100%; }
   #grid { clear:both; }
-  #donate { position:fixed; inset:0; z-index:12; background:#1b2a6bcc; display:flex; align-items:center; justify-content:center; padding:16px; }
-  #donate .card { position:relative; width:min(420px,100%); max-height:100%; overflow:auto; touch-action:pan-y; background:#fff; border:5px solid var(--navy);
+  /* The overlay itself scrolls (the card is centred while it fits, top-aligned when not), so a short screen or the on-screen keyboard never hides the maths question; .kb adds room below so the card can be scrolled above the keyboard. */
+  #donate { position:fixed; inset:0; z-index:12; background:#1b2a6bcc; display:flex; justify-content:center; padding:max(16px,env(safe-area-inset-top)) 16px 16px; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
+  #donate.kb { padding-bottom:75vh; }
+  #donate .card { position:relative; width:min(420px,100%); margin:auto; background:#fff; border:5px solid var(--navy);
                   border-radius:30px; padding:22px 22px 14px; box-shadow:0 8px 0 var(--navy); color:var(--navy); text-align:center;
                   user-select:text; -webkit-user-select:text; }
   #donate .card * { user-select:text; -webkit-user-select:text; }
@@ -466,7 +468,7 @@ document.addEventListener("selectstart", e => {
   const el = e.target.nodeType === Node.ELEMENT_NODE ? e.target : e.target.parentElement;
   if (!el?.closest("#donate")) e.preventDefault();
 });
-document.addEventListener("touchmove", e => { if (!e.target.closest(".box, #donate .card")) e.preventDefault(); }, { passive: false });
+document.addEventListener("touchmove", e => { if (!e.target.closest(".box, #donate")) e.preventDefault(); }, { passive: false });
 
 /* ---------- UI ---------- */
 function setTool(t) {
@@ -620,6 +622,11 @@ function openDonate() {
   $("gateA").focus();
 }
 const closeDonate = () => { $("gateA").blur(); $("donate").hidden = true; };
+// Keyboard-safe gate: while the answer field has focus the overlay gets extra bottom room and the question is scrolled to the top of the visible area.
+const showGate = () => { $("donate").classList.add("kb"); setTimeout(() => $("gateQ").scrollIntoView({ block: "start", behavior: "smooth" }), 300); };
+$("gateA").addEventListener("focus", showGate);
+$("gateA").addEventListener("blur", () => $("donate").classList.remove("kb"));
+window.visualViewport?.addEventListener("resize", () => { if (document.activeElement === $("gateA")) showGate(); });
 $("gate").addEventListener("submit", e => {
   e.preventDefault();
   const v = $("gateA").value.trim();
