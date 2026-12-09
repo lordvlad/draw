@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#7be0ff">
+<meta name="theme-color" content="#f6f6f3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Malen</title>
@@ -11,39 +11,69 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <style>
-  :root { --navy:#1b2a6b; --c:#ff3b30; --sw:min(54px, calc((100dvh - 112px - 6 * 8px) / 7)); }
+  :root { --navy:#1b2a6b; --c:#ff3b30; --bg:#f6f6f3; --scrim:rgba(35,38,52,.55); --sw:min(54px, calc((100dvh - 112px - 6 * 8px) / 7)); }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
   html,body { height:100%; margin:0; overflow:hidden; overscroll-behavior:none; touch-action:none; }
-  body { background:linear-gradient(160deg,#7be0ff,#b6a6ff 55%,#ffb3e6); position:fixed; inset:0; }
+  body { background:var(--bg); position:fixed; inset:0; }
   #view { position:fixed; inset:0; width:100vw; height:100dvh; display:block; touch-action:none; cursor:crosshair; }
   .btn { position:fixed; width:64px; height:64px; border-radius:20px; border:4px solid var(--navy); background:#fff;
          box-shadow:0 5px 0 var(--navy); display:flex; align-items:center; justify-content:center; padding:0; cursor:pointer; z-index:5; }
   .btn:active { transform:translateY(4px); box-shadow:0 1px 0 var(--navy); }
   .btn svg { width:40px; height:40px; }
   #tplBtn { top:calc(10px + env(safe-area-inset-top)); left:calc(10px + env(safe-area-inset-left)); background:#ffe066; }
-  #clearBtn { top:calc(10px + env(safe-area-inset-top)); right:calc(10px + env(safe-area-inset-right)); background:#ff8787; }
+  #topRight { position:fixed; top:calc(10px + env(safe-area-inset-top)); right:calc(10px + env(safe-area-inset-right)); display:flex; gap:10px; z-index:5; }
+  #topRight .btn, #layoutBar .btn { position:static; }
+  #clearBtn { background:#ff8787; }
+  #fsBtn { background:#d0bfff; }
   #viewBtn { top:calc(10px + env(safe-area-inset-top)); left:calc(84px + env(safe-area-inset-left)); background:#a5d8ff; }
-  #shareBtn { top:calc(10px + env(safe-area-inset-top)); right:calc(10px + env(safe-area-inset-right)); background:#ffc9de; }
-  #saveBtn { top:calc(10px + env(safe-area-inset-top)); right:calc(84px + env(safe-area-inset-right)); background:#b2f2bb; }
+  #shareBtn { background:#ffc9de; }
+  #saveBtn { background:#b2f2bb; }
   #saveBtn.done, #shareBtn.done { background:#69db7c; }
   /* View mode: just the picture. Tools, colours and the trash give way to save + share. */
-  body.viewing #tools, body.viewing #palette, body.viewing #clearBtn, body.viewing #confirm { display:none; }
+  body.viewing #tools, body.viewing #palette, body.viewing #stamps, body.viewing #sizePop, body.viewing #clearBtn, body.viewing #confirm { display:none; }
   body:not(.viewing) #saveBtn, body:not(.viewing) #shareBtn, body:not(.viewing) #viewBtn .back, body.viewing #viewBtn .eye { display:none; }
   body.viewing #view { cursor:grab; }
-  #tools { position:fixed; left:calc(10px + env(safe-area-inset-left)); top:50%; transform:translateY(-50%); margin-top:32px;
-           display:flex; flex-direction:column; gap:10px; z-index:4; }
-  #tools button { position:relative; width:min(68px, calc((100dvh - 130px) / 4 - 10px)); aspect-ratio:1; border-radius:22px; border:4px solid var(--navy);
+  /* Layout mode (wrench in the template menu): drag the panels, resize them with the corner handle. */
+  body.layout #view { pointer-events:none; }
+  body.layout #tplBtn, body.layout #viewBtn, body.layout #topRight, body.layout #confirm, body.layout #sizePop { display:none; }
+  #layoutBar { position:fixed; top:calc(10px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); display:flex; gap:10px; z-index:30; }
+  body.layout :is(#tools, #palette, #stamps) { outline:4px dashed #4dabf7; outline-offset:6px; cursor:move; touch-action:none; }
+  .rz { display:none; position:absolute; right:-20px; bottom:-20px; width:40px; height:40px; border-radius:50%; background:#4dabf7;
+        border:4px solid var(--navy); transform:scale(var(--inv, 1)); touch-action:none; cursor:nwse-resize; }
+  .rz svg { width:100%; height:100%; display:block; }
+  body.layout .rz { display:block; }
+  /* #tools, #palette and #stamps are placed by JS (left/top + scale); see placePanels(). */
+  #tools, #palette, #stamps { position:fixed; left:0; top:0; transform-origin:0 0; z-index:4; }
+  #tools { display:flex; flex-direction:column; gap:10px; }
+  #tools button { position:relative; width:min(68px, calc((100dvh - 100px) / 5 - 10px)); aspect-ratio:1; border-radius:22px; border:4px solid var(--navy);
                   background:#fff; box-shadow:0 5px 0 var(--navy); padding:6px; cursor:pointer; transition:transform .12s, background .12s; }
   #tools button svg { width:100%; height:100%; }
   #tools button.on { background:#b2f2bb; transform:translateX(8px) scale(1.08); }
-  #palette { position:fixed; right:calc(10px + env(safe-area-inset-right)); top:calc(90px + env(safe-area-inset-top)); z-index:4;
-             display:grid; grid-template-columns:repeat(2, var(--sw)); gap:8px; padding:8px; border-radius:24px;
+  #tools button.hold { transform:scale(1.15); transition:transform .55s ease-in; }
+  #palette { display:grid; grid-template-columns:repeat(2, var(--sw)); gap:8px; padding:8px; border-radius:24px;
              background:#fffc; border:4px solid var(--navy); }
   #palette button { width:var(--sw); height:var(--sw); border-radius:50%; border:3px solid var(--navy); padding:0; cursor:pointer;
                     transition:transform .12s; }
   #palette button.on { transform:scale(1.15); box-shadow:0 0 0 4px #fff, 0 0 0 8px var(--navy); z-index:1; }
   #palette button.hold { transform:scale(1.3); transition:transform .55s ease-in; }
-  #colorEdit { position:fixed; inset:0; z-index:15; background:#1b2a6bcc; display:flex; align-items:center; justify-content:center; padding:12px; }
+  /* Stamp palette: slides up from the bottom while the stamp tool is active (always shown in layout mode). */
+  #stamps { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; padding:10px; max-width:min(760px, calc(100vw - 20px)); border-radius:24px;
+            background:#fffc; border:4px solid var(--navy); translate:0 130vh; visibility:hidden;
+            transition:translate .35s cubic-bezier(.2,.9,.3,1.1), visibility 0s .35s; }
+  body.stamping #stamps { translate:0 0; visibility:visible; transition:translate .35s cubic-bezier(.2,.9,.3,1.1), visibility 0s; }
+  body.layout #stamps { translate:0 0; visibility:visible; transition:none; }
+  #stamps button { width:52px; height:52px; padding:4px; border-radius:16px; border:4px solid var(--navy); background:#fff;
+                   box-shadow:0 4px 0 var(--navy); cursor:pointer; }
+  #stamps button.on { background:#b2f2bb; }
+  #stamps svg { width:100%; height:100%; display:block; }
+  #sizePop { position:fixed; z-index:8; display:flex; flex-direction:column; align-items:center; gap:14px; padding:14px 16px; background:#fff;
+             border:4px solid var(--navy); border-radius:24px; box-shadow:0 6px 0 var(--navy); }
+  #sizePrev { width:150px; height:150px; display:flex; align-items:center; justify-content:center; overflow:hidden; border-radius:16px; background:var(--bg); }
+  #sizePrev i { display:block; border-radius:50%; background:var(--c); flex:none; }
+  #sizePrev svg { display:block; flex:none; }
+  #sizeTrack { position:relative; width:200px; height:26px; border-radius:13px; background:#dee2e6; border:3px solid var(--navy); touch-action:none; cursor:pointer; }
+  #sizeThumb { position:absolute; top:50%; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%; background:#4dabf7; border:4px solid var(--navy); }
+  #colorEdit { position:fixed; inset:0; z-index:15; background:var(--scrim); display:flex; align-items:center; justify-content:center; padding:12px; }
   #colorEdit .card { position:relative; background:#fff; border:5px solid var(--navy); border-radius:30px; padding:14px; box-shadow:0 8px 0 var(--navy);
                      --ce:min(56px, calc((100vw - 110px) / 12 - 6px), calc((100dvh - 90px) / 5 - 6px)); }
   #ceGrid { display:grid; grid-template-columns:repeat(12, var(--ce)); gap:6px; }
@@ -57,8 +87,8 @@
   #confirm::before { content:""; position:absolute; right:-16px; top:26px; border:12px solid transparent; border-right:0; border-left:12px solid var(--navy); }
   #confirm button { width:64px; height:64px; border-radius:50%; border:4px solid var(--navy); cursor:pointer; padding:8px; }
   #confirm svg { width:100%; height:100%; }
-  #picker { position:fixed; inset:0; z-index:10; background:#1b2a6bcc; display:flex; align-items:center; justify-content:center; padding:16px; }
-  #picker .box { background:linear-gradient(160deg,#7be0ff,#b6a6ff 55%,#ffb3e6); border:5px solid var(--navy); border-radius:30px;
+  #picker { position:fixed; inset:0; z-index:10; background:var(--scrim); display:flex; align-items:center; justify-content:center; padding:16px; }
+  #picker .box { background:var(--bg); border:5px solid var(--navy); border-radius:30px;
                  padding:16px; max-width:min(1100px, 100%); max-height:100%; overflow:auto; touch-action:pan-y; position:relative; }
   #grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(180px, 40vw), 1fr)); gap:14px; }
   #grid button { background:#fff; border:4px solid var(--navy); border-radius:20px; padding:6px; aspect-ratio:4/3; cursor:pointer;
@@ -73,10 +103,38 @@
               border:4px solid var(--navy); background:#ffc9de; padding:9px; z-index:1; cursor:pointer; }
   #apkBtn { position:sticky; top:0; float:left; margin:-4px 8px 8px 0; width:56px; height:56px; border-radius:50%;
             border:4px solid var(--navy); background:#b2f2bb; padding:9px; z-index:1; cursor:pointer; display:flex; }
-  #heartBtn svg, #apkBtn svg, #closeDonate svg { width:100%; height:100%; }
+  #wrenchBtn { position:sticky; top:0; float:left; margin:-4px 8px 8px 0; width:56px; height:56px; border-radius:50%;
+               border:4px solid var(--navy); background:#ffe066; padding:9px; z-index:1; cursor:pointer; }
+  #importBtn { position:sticky; top:0; float:left; margin:-4px 8px 8px 0; width:56px; height:56px; border-radius:50%;
+               border:4px solid var(--navy); background:#c5f6fa; padding:9px; z-index:1; cursor:pointer; }
+  #heartBtn svg, #apkBtn svg, #wrenchBtn svg, #importBtn svg, #closeDonate svg { width:100%; height:100%; }
+  /* Custom (uploaded) templates: a small trash badge; first tap arms it (turns red), second tap deletes. */
+  #grid button.custom { position:relative; }
+  #grid .del { position:absolute; top:-10px; right:-10px; width:34px; height:34px; border-radius:50%; background:#fff; border:3px solid var(--navy);
+               display:flex; align-items:center; justify-content:center; box-shadow:0 2px 0 var(--navy); }
+  #grid .del.armed { background:#ff6b6b; }
+  #grid .del svg { width:20px; height:20px; }
+  #importDlg { position:fixed; inset:0; z-index:14; background:var(--scrim); display:flex; justify-content:center; padding:16px; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
+  #importDlg .card { position:relative; width:min(460px,100%); margin:auto; background:#fff; border:5px solid var(--navy); border-radius:30px; padding:26px 22px 20px;
+                     box-shadow:0 8px 0 var(--navy); color:var(--navy); text-align:center; font-family:ui-rounded,"Trebuchet MS",system-ui,sans-serif; }
+  #importDlg h2 { margin:0 0 16px; font-size:24px; }
+  #importFileBtn { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; padding:.55em 1em; font:inherit; font-size:22px; font-weight:900;
+                   color:#fff; background:#2fc65a; border:4px solid var(--navy); border-radius:999px; box-shadow:0 5px 0 var(--navy); cursor:pointer; }
+  #importFileBtn:active, #importGo:active { transform:translateY(4px); box-shadow:0 1px 0 var(--navy); }
+  #importFileBtn svg { width:30px; height:30px; flex:none; }
+  #importDlg .or { margin:16px 0 10px; font-weight:800; opacity:.65; }
+  #importForm { display:flex; gap:8px; }
+  #importUrl { flex:1; min-width:0; font:inherit; font-size:18px; color:var(--navy); border:4px solid var(--navy); border-radius:16px; padding:8px 12px;
+               user-select:text; -webkit-user-select:text; }
+  #importGo { flex:none; width:58px; border:4px solid var(--navy); border-radius:16px; background:#4dabf7; padding:8px; box-shadow:0 5px 0 var(--navy); cursor:pointer; }
+  #importGo svg { width:100%; height:100%; display:block; }
+  #importStatus { min-height:1.5em; margin:16px 0 0; font-weight:700; font-size:16px; line-height:1.35; }
+  #importStatus.err { color:#c92a2a; }
+  #closeImport { position:absolute; top:10px; right:10px; width:48px; height:48px; padding:7px; border-radius:50%; border:4px solid var(--navy); background:#fff; cursor:pointer; }
+  #closeImport svg { width:100%; height:100%; }
   #grid { clear:both; }
   /* The overlay scrolls: the card is centred when it fits, top-aligned (small margin) and scrollable when it does not. */
-  #donate { position:fixed; inset:0; z-index:12; background:#1b2a6bcc; display:flex; justify-content:center; padding:16px; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
+  #donate { position:fixed; inset:0; z-index:12; background:var(--scrim); display:flex; justify-content:center; padding:16px; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
   #donate .card { position:relative; width:min(420px,100%); margin:auto; background:#fff; border:5px solid var(--navy);
                   border-radius:30px; padding:22px 22px 14px; box-shadow:0 8px 0 var(--navy); color:var(--navy); text-align:center;
                   user-select:text; -webkit-user-select:text; }
@@ -97,18 +155,6 @@
                  border:4px solid var(--navy); background:#fff; box-shadow:none; cursor:pointer; }
   #closeDonate svg { width:100%; height:100%; }
   #donate .card { font-family:ui-rounded,"Trebuchet MS",system-ui,sans-serif; }  /* draw has no global body font */
-  #fsPrompt { position:fixed; inset:0; z-index:20; background:#1b2a6b99; display:flex; align-items:center; justify-content:center; }
-  #fsPrompt .card { position:relative; background:linear-gradient(160deg,#7be0ff,#b6a6ff 55%,#ffb3e6); border:5px solid var(--navy);
-                    border-radius:32px; padding:28px 36px; box-shadow:0 8px 0 var(--navy); animation:pop .35s ease-out; }
-  @keyframes pop { from { transform:scale(.6); opacity:0 } to { transform:scale(1); opacity:1 } }
-  #fsGo { width:min(160px, 40vmin); height:min(160px, 40vmin); border-radius:36px; border:5px solid var(--navy); background:#69db7c;
-          box-shadow:0 7px 0 var(--navy); padding:22px; cursor:pointer; animation:pulse 1.2s ease-in-out infinite alternate; }
-  #fsGo:active { transform:translateY(5px); box-shadow:0 2px 0 var(--navy); }
-  #fsGo svg { width:100%; height:100%; }
-  @keyframes pulse { to { scale:1.07 } }
-  #fsNo { position:absolute; top:-22px; right:-22px; width:52px; height:52px; border-radius:50%; border:4px solid var(--navy);
-          background:#fff; padding:8px; cursor:pointer; }
-  #fsNo svg { width:100%; height:100%; }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -120,10 +166,6 @@
     <rect x="4" y="8" width="40" height="32" rx="5" fill="#fff"/><circle cx="16" cy="19" r="4" fill="#ffd43b"/>
     <path d="M6 37 L18 25 L26 32 L32 26 L42 36" fill="#8ce99a"/></svg>
 </button>
-<button id="clearBtn" class="btn" aria-label="Alles löschen">
-  <svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M8 13 H40 M19 13 V8 H29 V13" /><path d="M11 13 L13.5 42 H34.5 L37 13" fill="#fff"/><path d="M20 20 V35 M28 20 V35"/></svg>
-</button>
 <button id="viewBtn" class="btn" aria-label="Anschauen">
   <svg class="eye" viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
     <path d="M3 24 C10 12 17 9 24 9 C31 9 38 12 45 24 C38 36 31 39 24 39 C17 39 10 36 3 24 Z" fill="#fff"/>
@@ -131,14 +173,23 @@
   <svg class="back" viewBox="0 0 48 48" stroke="#1b2a6b" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
     <path d="M33 6 L42 15 L17 40 L8 31 Z" fill="#ffd43b"/><path d="M8 31 L17 40 L6 43 Z" fill="var(--c)"/><path d="M29 10 L38 19"/></svg>
 </button>
-<button id="saveBtn" class="btn" aria-label="Bild speichern">
-  <svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M24 5 V29 M14 19 L24 29 L34 19"/><path d="M6 30 V40 C6 42 7 43 9 43 H39 C41 43 42 42 42 40 V30"/></svg>
-</button>
-<button id="shareBtn" class="btn" aria-label="Bild teilen">
-  <svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M16 21 L32 12 M16 27 L32 36"/><circle cx="11" cy="24" r="6" fill="#fff"/><circle cx="37" cy="10" r="6" fill="#fff"/><circle cx="37" cy="38" r="6" fill="#fff"/></svg>
-</button>
+<div id="topRight">
+  <button id="fsBtn" class="btn" hidden data-i18n-label="fullscreen">
+    <svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18 V5 H18 M30 5 H43 V18 M43 30 V43 H30 M18 43 H5 V30"/></svg>
+  </button>
+  <button id="saveBtn" class="btn" aria-label="Bild speichern">
+    <svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M24 5 V29 M14 19 L24 29 L34 19"/><path d="M6 30 V40 C6 42 7 43 9 43 H39 C41 43 42 42 42 40 V30"/></svg>
+  </button>
+  <button id="shareBtn" class="btn" aria-label="Bild teilen">
+    <svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M16 21 L32 12 M16 27 L32 36"/><circle cx="11" cy="24" r="6" fill="#fff"/><circle cx="37" cy="10" r="6" fill="#fff"/><circle cx="37" cy="38" r="6" fill="#fff"/></svg>
+  </button>
+  <button id="clearBtn" class="btn" aria-label="Alles löschen">
+    <svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M8 13 H40 M19 13 V8 H29 V13" /><path d="M11 13 L13.5 42 H34.5 L37 13" fill="#fff"/><path d="M20 20 V35 M28 20 V35"/></svg>
+  </button>
+</div>
 
 <div id="tools">
   <button data-tool="pencil" aria-label="Stift">
@@ -151,8 +202,18 @@
   </button>
   <button data-tool="bucket" aria-label="Farbeimer">
     <svg viewBox="0 0 48 48" stroke="#1b2a6b" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M6 22 L22 6 L40 24 L24 40 Z" fill="#dee2e6"/><path d="M8 24 L38 24 L24 38 Z" fill="var(--c)" stroke="none"/>
-      <path d="M6 22 L22 6 L40 24 L24 40 Z" fill="none"/><path d="M40 28 C44 34 46 38 42 42 C38 42 37 36 40 28 Z" fill="var(--c)"/></svg>
+      <path d="M9 18 C9 2 39 2 39 18" fill="none"/>
+      <path d="M8 18 L12 42 H36 L40 18 Z" fill="#dee2e6"/>
+      <path d="M9.3 27 H38.7 L36 42 H12 Z" style="fill:var(--c)" stroke="none"/>
+      <path d="M8 18 L12 42 H36 L40 18" fill="none"/>
+      <ellipse cx="24" cy="18" rx="16" ry="3.5" fill="#adb5bd"/></svg>
+  </button>
+  <button data-tool="stamp" data-i18n-label="stamp">
+    <svg viewBox="0 0 48 48" stroke="#1b2a6b" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M20 4 H28 Q29 4 29 6 L28.5 17 H19.5 L19 6 Q19 4 20 4Z" fill="#c08457"/>
+      <path d="M11 17 H37 Q41 17 41 21 V29 H7 V21 Q7 17 11 17Z" fill="#dee2e6"/>
+      <path d="M5 29 H43 V35 H5Z" style="fill:var(--c)"/>
+      <path d="M9 43 H39" fill="none"/></svg>
   </button>
   <button data-tool="eraser" aria-label="Radiergummi">
     <svg viewBox="0 0 48 48" stroke="#1b2a6b" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
@@ -162,18 +223,27 @@
 
 <div id="palette"></div>
 
+<div id="stamps"></div>
+
+<div id="sizePop" hidden>
+  <div id="sizePrev"></div>
+  <div id="sizeTrack"><b id="sizeThumb"></b></div>
+</div>
+
+<div id="layoutBar" hidden>
+  <button id="layoutReset" class="btn" style="background:#ffe066" data-i18n-label="reset">
+    <svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 24 A15 15 0 1 0 16 12"/><path d="M10 6 V15 H19"/></svg>
+  </button>
+  <button id="layoutDone" class="btn" style="background:#69db7c" data-i18n-label="done">
+    <svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 25 L20 35 L38 13"/></svg>
+  </button>
+</div>
+
 <div id="confirm" hidden>
   <button id="yes" style="background:#69db7c" aria-label="Ja"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 25 L20 35 L38 13"/></svg></button>
   <button id="no" style="background:#fff" aria-label="Nein"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round"><path d="M13 13 L35 35 M35 13 L13 35"/></svg></button>
 </div>
 
-<div id="fsPrompt" hidden>
-  <div class="card">
-    <button id="fsNo" aria-label="Nein"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round"><path d="M13 13 L35 35 M35 13 L13 35"/></svg></button>
-    <button id="fsGo" aria-label="Vollbild"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M5 18 V5 H18 M30 5 H43 V18 M43 30 V43 H30 M18 43 H5 V30"/><rect x="15" y="15" width="18" height="18" rx="3" fill="#fff"/></svg></button>
-  </div>
-</div>
 
 <div id="colorEdit" hidden>
   <div class="card">
@@ -186,6 +256,8 @@
   <div class="box">
     <button id="heartBtn" hidden data-i18n-label="donate"><svg viewBox="0 0 48 48" stroke="#1b2a6b" stroke-width="4" stroke-linejoin="round"><path d="M24 41 C10 31 4 24 4 16 C4 9 9 5 15 5 C19 5 22 7 24 11 C26 7 29 5 33 5 C39 5 44 9 44 16 C44 24 38 31 24 41 Z" fill="#ff4d8d"/></svg></button>
     <a id="apkBtn" hidden href="guide.html" data-i18n-label="apk"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M24 7 V31 M13 21 L24 32 L35 21 M9 41 H39"/></svg></a>
+    <button id="wrenchBtn" data-i18n-label="layout"><svg viewBox="0 0 24 24" fill="#ffd43b" stroke="#1b2a6b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></button>
+    <button id="importBtn" data-i18n-label="import"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M24 33 V9 M14 19 L24 9 L34 19"/><path d="M7 30 V41 H41 V30"/></svg></button>
     <button id="closePicker" aria-label="Schließen"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round"><path d="M13 13 L35 35 M35 13 L13 35"/></svg></button>
     <div id="grid"></div>
   </div>
@@ -212,6 +284,22 @@
   </div>
 </div>
 
+<div id="importDlg" hidden>
+  <div class="card">
+    <button id="closeImport" data-i18n-label="close"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round"><path d="M13 13 L35 35 M35 13 L13 35"/></svg></button>
+    <h2 data-i18n="importTitle"></h2>
+    <button id="importFileBtn" type="button"><svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M24 33 V9 M14 19 L24 9 L34 19"/><path d="M7 30 V41 H41 V30"/></svg><span data-i18n="chooseFile"></span></button>
+    <input id="importFile" type="file" hidden accept=".svg,.eps,.epsf,.ps,image/svg+xml,application/postscript,application/eps">
+    <div class="or" data-i18n="or"></div>
+    <form id="importForm" autocomplete="off">
+      <input id="importUrl" type="url" inputmode="url" data-i18n-ph="urlPh" data-i18n-label="urlLabel">
+      <button id="importGo" type="submit" data-i18n-label="load"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 24 H38 M26 12 L38 24 L26 36"/></svg></button>
+    </form>
+    <p id="importStatus" role="status"></p>
+  </div>
+</div>
+
+<script src="importer.js"></script>
 <script>
 "use strict";
 // Running inside the Android WebView wrapper (android/): no service worker, no full-screen prompt, no APK download.
@@ -219,12 +307,25 @@ const androidApp = !!window.AndroidBridge;
 // ---- UI strings (de/en); data-i18n sets textContent, data-i18n-label sets aria-label + title ----
 const STRINGS = {
   de: { apk: "Android-App holen", donate: "Spendiere uns einen Kaffee", kofi: "Auf Ko-fi unterstützen", close: "Schließen", answer: "Antwort",
-        gate: "Für Erwachsene: Löse die Aufgabe, um fortzufahren." },
+        gate: "Für Erwachsene: Löse die Aufgabe, um fortzufahren.", fullscreen: "Vollbild", layout: "Werkzeuge anordnen", done: "Fertig",
+        reset: "Zurücksetzen", stamp: "Stempel", import: "Eigene Vorlage hinzufügen", importTitle: "Eigene Vorlage", chooseFile: "Datei wählen (SVG, EPS)",
+        or: "oder Link", urlPh: "https://…/bild.svg", urlLabel: "Link zu einer SVG- oder EPS-Datei", load: "Laden", working: "Wird umgewandelt …",
+        eType: "Das ist keine SVG- oder EPS-Datei.", eSize: "Die Datei ist zu groß (höchstens 8 MB).", eParse: "Die Datei konnte nicht gelesen werden.",
+        eFetch: "Der Link konnte nicht geladen werden (offline oder die Seite erlaubt es nicht). Lade die Datei herunter und wähle sie aus.",
+        eUrl: "Bitte einen Link mit https:// eingeben.", eLimit: "Du hast schon 30 eigene Vorlagen. Lösche zuerst eine.", eEmpty: "In der Datei wurde keine Zeichnung gefunden (Text und Bilder werden nicht unterstützt).",
+        eCompressed: "Diese EPS-Datei enthält komprimierte Daten und kann nicht umgewandelt werden. Exportiere sie als SVG.", eSlow: "Die Datei ist zu komplex." },
   en: { apk: "Get the Android app", donate: "Buy me a coffee", kofi: "Support on Ko-fi", close: "Close", answer: "Answer",
-        gate: "For grown-ups: solve this to continue." },
+        gate: "For grown-ups: solve this to continue.", fullscreen: "Full screen", layout: "Arrange tools", done: "Done",
+        reset: "Reset", stamp: "Stamp", import: "Add your own template", importTitle: "Your own template", chooseFile: "Choose file (SVG, EPS)",
+        or: "or a link", urlPh: "https://…/picture.svg", urlLabel: "Link to an SVG or EPS file", load: "Load", working: "Converting …",
+        eType: "That is not an SVG or EPS file.", eSize: "The file is too big (8 MB at most).", eParse: "The file could not be read.",
+        eFetch: "The link could not be loaded (offline, or the site does not allow it). Download the file and choose it instead.",
+        eUrl: "Please enter a link starting with https://.", eLimit: "You already have 30 own templates. Delete one first.", eEmpty: "No drawing found in the file (text and images are not supported).",
+        eCompressed: "This EPS file contains compressed data and cannot be converted. Export it as SVG instead.", eSlow: "The file is too complex." },
 };
 const T = STRINGS[document.documentElement.lang] || STRINGS.en;
 for (const e of document.querySelectorAll("[data-i18n]")) e.textContent = T[e.dataset.i18n];
+for (const e of document.querySelectorAll("[data-i18n-ph]")) e.placeholder = T[e.dataset.i18nPh];
 for (const e of document.querySelectorAll("[data-i18n-label]")) { e.setAttribute("aria-label", T[e.dataset.i18nLabel]); e.title = T[e.dataset.i18nLabel]; }
 const W = 2400, H = 1800;
 const TEMPLATES = ["unicorn", "garden", "sea", "castle", "dinosaur", "space", "farm", "butterfly", "train", "jungle",
@@ -234,7 +335,28 @@ const TEMPLATES = ["unicorn", "garden", "sea", "castle", "dinosaur", "space", "f
                    "snowman", "bunny", "beach", "autumn", "ghost"];
 const DEFAULT_COLORS = ["#ff3b30", "#ff9500", "#ffd60a", "#a3e635", "#22a33a", "#5ac8fa", "#1e5bff", "#8e44ad",
                         "#ff6fb5", "#8b5a2b", "#f5c9a0", "#8e8e93", "#111111", "#ffffff"];
-const TOOLS = { pencil: { width: 10 }, brush: { width: 44 }, eraser: { width: 80 }, bucket: {} };
+const TOOLS = { pencil: { width: 10 }, brush: { width: 44 }, eraser: { width: 80 }, bucket: {}, stamp: { width: 140 } };
+const SIZE_RANGE = { brush: [8, 160], stamp: [40, 360] };   // long-press the tool to resize it
+// Stamp shapes in a 48x48 box, drawn with a rounded outline of `lw` in the same colour (so corners are soft and rays are visible).
+const ring = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+const polar = (r, i, n) => [24 + r * Math.cos(-Math.PI / 2 + i * 2 * Math.PI / n), 24 + r * Math.sin(-Math.PI / 2 + i * 2 * Math.PI / n)].map(v => v.toFixed(1));
+const SHAPES = [
+  { id: "star", lw: 3, d: "M" + Array.from({ length: 10 }, (_, i) => polar(i % 2 ? 9 : 21, i, 10).join(" ")).join("L") + "Z" },
+  { id: "heart", lw: 3, d: "M24 41 C9 30 5 22 5 15 C5 9 9 5 14 5 C18 5 22 7 24 11 C26 7 30 5 34 5 C39 5 43 9 43 15 C43 22 39 30 24 41Z" },
+  { id: "circle", lw: 3, d: ring(24, 24, 18) },
+  { id: "triangle", lw: 5, d: "M24 7 L42 40 H6 Z" },
+  { id: "square", lw: 5, d: "M8 8 H40 V40 H8 Z" },
+  { id: "diamond", lw: 4, d: "M24 4 L43 24 L24 44 L5 24 Z" },
+  { id: "moon", lw: 3, d: "M30 5 A20 20 0 1 0 43 32 A16 16 0 0 1 30 5 Z" },
+  { id: "cloud", lw: 3, d: "M13 38 a8 8 0 0 1 0 -16 a11 11 0 0 1 21 -3 a10 10 0 0 1 2 19 Z" },
+  { id: "flower", lw: 2, d: Array.from({ length: 5 }, (_, i) => { const [x, y] = polar(12, i, 5); return ring(+x, +y, 8); }).join("") + ring(24, 24, 6) },
+  { id: "sun", lw: 4, d: ring(24, 24, 10) + Array.from({ length: 8 }, (_, i) => `M${polar(15, i, 8).join(" ")}L${polar(21, i, 8).join(" ")}`).join("") },
+  { id: "drop", lw: 3, d: "M24 4 C24 4 8 22 8 31 C8 40 15 45 24 45 C33 45 40 40 40 31 C40 22 24 4 24 4Z" },
+  { id: "fish", lw: 3, d: "M4 24 C12 10 30 10 38 24 C30 38 12 38 4 24Z M35 24 L45 13 V35Z" },
+];
+for (const s of SHAPES) s.path = new Path2D(s.d);
+const shapeSVG = (i, px) => { const s = SHAPES[i]; return `<svg viewBox="0 0 48 48"${px ? ` width="${px}" height="${px}"` : ""} stroke-linejoin="round" stroke-linecap="round">`
+  + `<path d="${s.d}" fill="none" stroke="#1b2a6b" stroke-width="${s.lw + 3}"/><path d="${s.d}" style="fill:var(--c);stroke:var(--c)" stroke-width="${s.lw}"/></svg>`; };
 
 const $ = id => document.getElementById(id);
 const view = $("view"), vctx = view.getContext("2d");
@@ -247,30 +369,73 @@ let tplId = "";
 
 const prefs = JSON.parse(localStorage.getItem("malen-prefs") || "{}");
 let tool = TOOLS[prefs.tool] ? prefs.tool : "brush";
+const inRange = (v, [lo, hi], d) => Number.isFinite(v) && v >= lo && v <= hi ? v : d;
+TOOLS.brush.width = inRange(prefs.brushW, SIZE_RANGE.brush, 44);
+TOOLS.stamp.width = inRange(prefs.stampW, SIZE_RANGE.stamp, 140);
+let stampIdx = Number.isInteger(prefs.stamp) && prefs.stamp >= 0 && prefs.stamp < SHAPES.length ? prefs.stamp : 0;
 // Palette slots are customisable (long-press a swatch); the selection is a slot index, since slots may share a colour.
 const savedPalette = JSON.parse(localStorage.getItem("malen-palette") || "null");
 const palette = Array.isArray(savedPalette) && savedPalette.length === DEFAULT_COLORS.length && savedPalette.every(c => /^#[0-9a-f]{6}$/.test(c))
   ? savedPalette : DEFAULT_COLORS.slice();
 let slot = Number.isInteger(prefs.slot) && prefs.slot >= 0 && prefs.slot < palette.length ? prefs.slot : 0;
 let color = palette[slot];
-const savePrefs = () => localStorage.setItem("malen-prefs", JSON.stringify({ tool, slot }));
+const savePrefs = () => localStorage.setItem("malen-prefs", JSON.stringify({ tool, slot, brushW: TOOLS.brush.width, stampW: TOOLS.stamp.width, stamp: stampIdx }));
 
-/* ---------- view transform ---------- */
+/* ---------- view transform + movable panels ---------- */
 let scale = 1, tx = 0, ty = 0, fitScale = 1, dpr = 1, dirty = false;
+/* ---------- movable panels: tools, palette, stamps (position + scale kept in localStorage) ---------- */
+const PANELS = { tools: $("tools"), palette: $("palette"), stamps: $("stamps") };
+const insets = (() => {   // safe-area insets (notches) in px
+  const p = document.createElement("div");
+  p.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
+  document.body.append(p);
+  const cs = getComputedStyle(p), r = { top: parseFloat(cs.paddingTop) || 0, right: parseFloat(cs.paddingRight) || 0, bottom: parseFloat(cs.paddingBottom) || 0, left: parseFloat(cs.paddingLeft) || 0 };
+  p.remove();
+  return r;
+})();
+let layoutMode = false;
+let layout = (() => { try { const l = JSON.parse(localStorage.getItem("malen-layout") || "{}"); return l && typeof l === "object" ? l : {}; } catch { return {}; } })();
+const saveLayout = () => localStorage.setItem("malen-layout", JSON.stringify(layout));
+const placed = {};   // name -> { x, y, s, bw, bh }: where the panel really is right now
+const DEFAULT_AT = {
+  tools: (w, h) => [insets.left + 10, (innerHeight - h) / 2 + 32],
+  palette: (w, h) => [innerWidth - w - insets.right - 10, insets.top + 90],
+  stamps: (w, h) => [(innerWidth - w) / 2, innerHeight - h - insets.bottom - 14],
+};
+// Saved values stay as stored but are clamped when applied: after a rotation (landscape <-> portrait) every panel is
+// still fully on screen, and rotating back restores the original spot.
+function placePanel(name) {
+  const el = PANELS[name], bw = el.offsetWidth, bh = el.offsetHeight;
+  if (!bw || !bh) return;   // hidden (view mode)
+  const vw = innerWidth, vh = innerHeight, m = 4, sv = layout[name];
+  const s = Math.max(0.5, Math.min(sv?.s || 1, 2.5, (vw - 2 * m) / bw, (vh - 2 * m) / bh));
+  const w = bw * s, h = bh * s, [dx, dy] = DEFAULT_AT[name](w, h);
+  const x = Math.max(m, Math.min(sv ? sv.x : dx, vw - w - m)), y = Math.max(m, Math.min(sv ? sv.y : dy, vh - h - m));
+  placed[name] = { x, y, s, bw, bh };
+  el.style.left = x + "px"; el.style.top = y + "px"; el.style.transform = `scale(${s})`; el.style.setProperty("--inv", 1 / s);
+}
+const placePanels = () => { for (const n in PANELS) placePanel(n); };
+
 function fit() {
   const vw = innerWidth, vh = innerHeight, viewing = document.body.classList.contains("viewing");
-  // Drawing: fit between the tool column and the palette. Viewing: full width below the top buttons.
-  const left = viewing ? 12 : $("tools").getBoundingClientRect().right + 12;
-  const right = viewing ? 12 : vw - $("palette").getBoundingClientRect().left + 12;
-  const top = viewing ? $("tplBtn").getBoundingClientRect().bottom + 12 : 8;
-  const aw = Math.max(100, vw - left - right), ah = Math.max(100, vh - top - 8);
+  // Drawing: fit beside the tool and colour panels (wherever they were put). Viewing: everything below the top buttons.
+  let L = 12, R = 12, T = 8, B = 8;
+  if (viewing) T = $("tplBtn").getBoundingClientRect().bottom + 12;
+  else for (const el of [$("tools"), $("palette")]) {
+    const r = el.getBoundingClientRect();
+    if (r.width > vw * 0.5) { if (r.top + r.height / 2 < vh / 2) T = Math.max(T, r.bottom + 8); else B = Math.max(B, vh - r.top + 8); }
+    else if (r.left + r.width / 2 < vw / 2) L = Math.max(L, r.right + 12);
+    else R = Math.max(R, vw - r.left + 12);
+  }
+  const aw = Math.max(100, vw - L - R), ah = Math.max(100, vh - T - B);
   fitScale = scale = Math.min(aw / W, ah / H);
-  tx = left + (aw - W * scale) / 2; ty = top + (ah - H * scale) / 2;
+  tx = L + (aw - W * scale) / 2; ty = T + (ah - H * scale) / 2;
   redraw();
 }
 function resize() {
   dpr = window.devicePixelRatio || 1;
   view.width = Math.round(innerWidth * dpr); view.height = Math.round(innerHeight * dpr);
+  placePanels();
   fit();
 }
 function clampView() {
@@ -412,7 +577,7 @@ view.addEventListener("pointerdown", e => {
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pts.size === 1 && !locked) {
     if (viewing) drag = { id: e.pointerId, x: e.clientX, y: e.clientY };  // view mode: one finger pans, nothing is drawn
-    else if (tool === "bucket") tap = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    else if (tool === "bucket" || tool === "stamp") tap = { id: e.pointerId, x: e.clientX, y: e.clientY };
     else startStroke(e.pointerId, e.clientX, e.clientY);
   } else if (pts.size === 2) {
     if (stroke) cancelStroke();
@@ -446,7 +611,7 @@ function lift(e) {
   if (!pts.has(e.pointerId)) return;
   pts.delete(e.pointerId);
   if (stroke && stroke.id === e.pointerId) { e.type === "pointercancel" ? cancelStroke() : endStroke(); }
-  if (tap && tap.id === e.pointerId) { if (e.type === "pointerup") bucket(tap.x, tap.y); tap = null; }
+  if (tap && tap.id === e.pointerId) { if (e.type === "pointerup") (tool === "stamp" ? stampAt : bucket)(tap.x, tap.y); tap = null; }
   if (drag && drag.id === e.pointerId) drag = null;
   if (pts.size < 2) gesture = null;
   if (pts.size === 0) locked = false;
@@ -472,35 +637,141 @@ document.addEventListener("touchmove", e => { if (!e.target.closest(".box, #dona
 /* ---------- UI ---------- */
 function setTool(t) {
   tool = t; savePrefs();
-  for (const b of $("tools").children) b.classList.toggle("on", b.dataset.tool === t);
+  hideSizePop();
+  for (const b of $("tools").querySelectorAll("button")) b.classList.toggle("on", b.dataset.tool === t);
+  document.body.classList.toggle("stamping", t === "stamp");
 }
 function setSlot(i) {
   slot = i; color = palette[i]; savePrefs();
   document.documentElement.style.setProperty("--c", color);
-  [...$("palette").children].forEach((b, k) => { b.style.background = palette[k]; b.classList.toggle("on", k === i); });
+  [...$("palette").querySelectorAll("button")].forEach((b, k) => { b.style.background = palette[k]; b.classList.toggle("on", k === i); });
 }
-for (const b of $("tools").children) b.addEventListener("click", () => setTool(b.dataset.tool));
+function setStamp(i) {
+  stampIdx = i; savePrefs();
+  [...$("stamps").querySelectorAll("button")].forEach((b, k) => b.classList.toggle("on", k === i));
+}
 
-// Tap selects a slot; holding ~0.55 s opens the colour chooser for that slot.
-// The click from lifting the held finger lands on the chooser that just opened, so it is swallowed once;
-// `held` resets on the next pointerdown in case the lift produced no click.
-let holdTimer = 0, held = false, holdAt = null;
-const cancelHold = () => { clearTimeout(holdTimer); holdTimer = 0; for (const b of $("palette").children) b.classList.remove("hold"); };
+// Long-press (~0.55 s) on an element. The click from lifting the finger lands on whatever the long-press opened, so it is
+// swallowed once; `held` resets on the next pointerdown in case the lift produced no click. Disabled in layout mode.
+let held = false;
+function onLongPress(el, fn) {
+  let timer = 0, at = null;
+  const cancel = () => { clearTimeout(timer); timer = 0; el.classList.remove("hold"); };
+  el.addEventListener("pointerdown", e => {
+    if (layoutMode) return;
+    at = [e.clientX, e.clientY]; cancel(); el.classList.add("hold");
+    timer = setTimeout(() => { cancel(); held = true; fn(); }, 550);
+  });
+  el.addEventListener("pointermove", e => { if (timer && Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 12) cancel(); });
+  for (const t of ["pointerup", "pointercancel", "pointerleave"]) el.addEventListener(t, cancel);
+}
 document.addEventListener("pointerdown", () => { held = false; }, true);
-document.addEventListener("click", e => { if (held) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener("click", e => {
+  if (held || (layoutMode && e.target.closest("#tools, #palette, #stamps"))) { held = false; e.stopPropagation(); e.preventDefault(); }
+}, true);
+
+for (const b of $("tools").querySelectorAll("button")) {
+  b.addEventListener("click", () => setTool(b.dataset.tool));
+  if (SIZE_RANGE[b.dataset.tool]) onLongPress(b, () => { setTool(b.dataset.tool); openSizePop(b.dataset.tool, b); });
+}
 palette.forEach((_, i) => {
   const b = document.createElement("button");
   b.setAttribute("aria-label", `Farbe ${i + 1}`);
-  b.addEventListener("pointerdown", e => {
-    holdAt = [e.clientX, e.clientY]; cancelHold();
-    b.classList.add("hold");
-    holdTimer = setTimeout(() => { cancelHold(); held = true; openColorEdit(i); }, 550);
-  });
-  b.addEventListener("pointermove", e => { if (holdTimer && Math.hypot(e.clientX - holdAt[0], e.clientY - holdAt[1]) > 12) cancelHold(); });
-  for (const t of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(t, cancelHold);
+  onLongPress(b, () => openColorEdit(i));
   b.addEventListener("click", () => { setSlot(i); if (tool === "eraser") setTool("brush"); });
   $("palette").append(b);
 });
+SHAPES.forEach((s, i) => {
+  const b = document.createElement("button");
+  b.setAttribute("aria-label", s.id); b.innerHTML = shapeSVG(i);
+  b.addEventListener("click", () => setStamp(i));
+  $("stamps").append(b);
+});
+
+/* ---------- stamps + tool size (long-press brush or stamp) ---------- */
+function stampAt(x, y) {
+  const [px, py] = toDoc(x, y), s = SHAPES[stampIdx], k = TOOLS.stamp.width / 48;
+  pctx.save();
+  pctx.translate(px, py); pctx.scale(k, k); pctx.translate(-24, -24);
+  pctx.fillStyle = pctx.strokeStyle = color; pctx.lineWidth = s.lw; pctx.lineJoin = pctx.lineCap = "round";
+  pctx.fill(s.path); pctx.stroke(s.path);
+  pctx.restore();
+  redraw(); scheduleSave();
+}
+let sizeTool = null, sizing = null;
+function updateSizePop() {
+  const [lo, hi] = SIZE_RANGE[sizeTool], w = TOOLS[sizeTool].width;
+  $("sizeThumb").style.left = ((w - lo) / (hi - lo) * 100) + "%";
+  const px = Math.max(6, Math.min(150, w * scale));   // true on-screen size at the current zoom
+  $("sizePrev").innerHTML = sizeTool === "stamp" ? shapeSVG(stampIdx, px) : `<i style="width:${px}px;height:${px}px"></i>`;
+}
+function openSizePop(name, btn) {
+  sizeTool = name;
+  const pop = $("sizePop");
+  pop.hidden = false; updateSizePop();
+  const r = btn.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+  let x = r.right + 14;
+  if (x + pw > innerWidth - 4) x = Math.max(4, r.left - 14 - pw);   // tools panel on the right: open to its left
+  pop.style.left = x + "px";
+  pop.style.top = Math.max(4, Math.min(r.top + r.height / 2 - ph / 2, innerHeight - ph - 4)) + "px";
+}
+function hideSizePop() { $("sizePop").hidden = true; sizeTool = null; }
+const sizeTrack = $("sizeTrack");
+function sizeFromPointer(e) {
+  const r = sizeTrack.getBoundingClientRect(), t = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), [lo, hi] = SIZE_RANGE[sizeTool];
+  TOOLS[sizeTool].width = Math.round(lo + t * (hi - lo));
+  updateSizePop();
+}
+sizeTrack.addEventListener("pointerdown", e => { e.preventDefault(); sizeTrack.setPointerCapture(e.pointerId); sizing = e.pointerId; sizeFromPointer(e); });
+sizeTrack.addEventListener("pointermove", e => { if (sizing === e.pointerId && sizeTool) sizeFromPointer(e); });
+const endSizing = e => { if (sizing === e.pointerId) { sizing = null; savePrefs(); } };
+sizeTrack.addEventListener("pointerup", endSizing); sizeTrack.addEventListener("pointercancel", endSizing);
+// A tap outside closes the popover; when that tap lands on the canvas it is swallowed so it doesn't leave a dot/stamp.
+document.addEventListener("pointerdown", e => {
+  if ($("sizePop").hidden || e.target.closest("#sizePop")) return;
+  hideSizePop();
+  if (e.target === view) { e.stopPropagation(); e.preventDefault(); }
+}, true);
+
+/* ---------- layout mode: drag panels, resize with the corner handle ---------- */
+for (const [name, el] of Object.entries(PANELS)) {
+  const rz = document.createElement("i");
+  rz.className = "rz";
+  rz.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 L17 7 M10 7 H17 V14"/></svg>';
+  el.append(rz);
+  let d = null;
+  el.addEventListener("pointerdown", e => {
+    if (!layoutMode) return;
+    e.preventDefault(); el.setPointerCapture(e.pointerId);
+    const p = placed[name];
+    d = { id: e.pointerId, size: !!e.target.closest(".rz"), px: e.clientX, py: e.clientY, x: p.x, y: p.y, s: p.s };
+  });
+  el.addEventListener("pointermove", e => {
+    if (!d || d.id !== e.pointerId) return;
+    const p = placed[name];
+    layout[name] = d.size ? { x: p.x, y: p.y, s: Math.hypot(e.clientX - p.x, e.clientY - p.y) / Math.hypot(p.bw, p.bh) }
+                          : { x: d.x + e.clientX - d.px, y: d.y + e.clientY - d.py, s: d.s };
+    placePanel(name);
+  });
+  const end = e => {
+    if (!d || d.id !== e.pointerId) return;
+    d = null;
+    const p = placed[name];
+    layout[name] = { x: p.x, y: p.y, s: p.s };   // keep the clamped values
+    saveLayout();
+  };
+  el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+}
+function setLayoutMode(on) {
+  layoutMode = on;
+  document.body.classList.toggle("layout", on);
+  $("layoutBar").hidden = !on;
+  hideSizePop();
+  placePanels();
+  if (!on) { saveLayout(); fit(); }
+}
+$("layoutDone").addEventListener("click", () => setLayoutMode(false));
+$("layoutReset").addEventListener("click", () => { layout = {}; localStorage.removeItem("malen-layout"); placePanels(); });
 
 const hsl = (h, s, l) => {
   const f = n => { const k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
@@ -543,6 +814,7 @@ $("no").addEventListener("click", hideConfirm);
 $("yes").addEventListener("click", () => { hideConfirm(); pctx.clearRect(0, 0, W, H); redraw(); scheduleSave(); });
 
 const blankIcon = '<svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4 H30 L40 14 V44 H10 Z M30 4 V14 H40"/></svg>';
+async function useTemplate(id) { closePicker(); setViewing(false); pctx.clearRect(0, 0, W, H); fit(); await loadTemplate(id); scheduleSave(); }
 function openPicker() {
   hideConfirm();
   const grid = $("grid");
@@ -551,17 +823,154 @@ function openPicker() {
       const b = document.createElement("button");
       b.dataset.id = id;
       b.innerHTML = id ? `<img src="templates/${id}.svg" alt="${id}" draggable="false">` : blankIcon;
-      b.addEventListener("click", async () => { closePicker(); setViewing(false); pctx.clearRect(0, 0, W, H); fit(); await loadTemplate(id); scheduleSave(); });
+      b.addEventListener("click", () => useTemplate(id));
       grid.append(b);
     }
   }
+  renderCustomTiles();
   for (const b of grid.children) b.classList.toggle("on", b.dataset.id === tplId);
   $("picker").hidden = false;
 }
 const closePicker = () => { $("picker").hidden = true; };
 $("tplBtn").addEventListener("click", openPicker);
 $("closePicker").addEventListener("click", closePicker);
+$("wrenchBtn").addEventListener("click", () => { closePicker(); setViewing(false); setLayoutMode(true); });
 
+/* ---------- custom templates: upload SVG / EPS files or links ---------- */
+// Uploaded files are turned into a 2400x1800 black-line mask (PNG, alpha = how dark the pixel is) and kept in IndexedDB, so they
+// work offline and behave exactly like the built-in pages (same bucket-fill and multiply-blend path). EPS is first converted to
+// SVG by importer.js (a PostScript interpreter modelled on https://github.com/claricle/postsvg).
+const MAX_CUSTOM = 30, MAX_BYTES = 8 * 1024 * 1024, FIT_PAD = 60;
+let customs = [];   // [{ id: "u:...", blob, url }]
+class ImportError extends Error { constructor(code) { super(code); this.code = code; } }
+const trashIcon = '<svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13 H40 M19 13 V8 H29 V13"/><path d="M11 13 L13.5 42 H34.5 L37 13"/></svg>';
+const saveCustoms = () => idb("readwrite", s => s.put(customs.map(({ id, blob }) => ({ id, blob })), "custom"));
+async function loadCustoms() {
+  try {
+    const rec = await idb("readonly", s => s.get("custom"));
+    if (Array.isArray(rec)) customs = rec.filter(r => r && typeof r.id === "string" && r.blob instanceof Blob).map(r => ({ id: r.id, blob: r.blob, url: URL.createObjectURL(r.blob) }));
+  } catch (e) { console.error(e); }
+}
+function renderCustomTiles() {
+  const grid = $("grid");
+  for (const b of [...grid.querySelectorAll(".custom")]) b.remove();
+  for (const c of customs) {
+    const b = document.createElement("button");
+    b.className = "custom"; b.dataset.id = c.id;
+    b.innerHTML = `<img src="${c.url}" alt="" draggable="false">`;
+    const del = document.createElement("i");
+    del.className = "del"; del.innerHTML = trashIcon;
+    let timer = 0;
+    del.addEventListener("click", async e => {
+      e.stopPropagation();
+      if (!del.classList.contains("armed")) { del.classList.add("armed"); timer = setTimeout(() => del.classList.remove("armed"), 3000); return; }
+      clearTimeout(timer);
+      customs = customs.filter(x => x !== c); URL.revokeObjectURL(c.url);
+      if (tplId === c.id) { tplId = ""; tplAlpha = null; tctx.clearRect(0, 0, W, H); redraw(); scheduleSave(); }
+      await saveCustoms(); renderCustomTiles();
+      for (const t of grid.children) t.classList.toggle("on", t.dataset.id === tplId);
+    });
+    b.append(del);
+    b.addEventListener("click", () => useTemplate(c.id));
+    grid.append(b);
+  }
+}
+
+const lenPx = s => { const m = /^\s*([\d.]+)\s*(px|pt|pc|mm|cm|in)?\s*$/.exec(s || ""); return m ? parseFloat(m[1]) * ({ pt: 96 / 72, pc: 16, mm: 96 / 25.4, cm: 96 / 2.54, in: 96 }[m[2]] || 1) : 0; };
+// SVG text -> PNG blob (black lines, transparent elsewhere) sized W x H. The browser does the rendering, so CSS, <use>, clips,
+// gradients and so on all work; the SVG is only drawn as an <img>, which never runs scripts or loads external files.
+// Two renders are combined: (1) the normal picture on white, where dark pixels are lines and light or saturated colour fills are
+// not; (2) the picture with all fills switched off, where anything stroked is a line whatever its colour.
+async function svgToMask(svgText) {
+  const doc = new DOMParser().parseFromString(svgText, "image/svg+xml"), root = doc.documentElement;
+  if (doc.querySelector("parsererror") || root.localName !== "svg") throw new ImportError("eParse");
+  for (const el of root.querySelectorAll("script, foreignObject")) el.remove();
+  const vb = (root.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
+  let w, h;
+  if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) { w = vb[2]; h = vb[3]; }
+  else {
+    w = lenPx(root.getAttribute("width")); h = lenPx(root.getAttribute("height"));
+    if (!(w > 0 && h > 0)) throw new ImportError("eParse");
+    root.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  }
+  const k = Math.min((W - 2 * FIT_PAD) / w, (H - 2 * FIT_PAD) / h), dw = Math.round(w * k), dh = Math.round(h * k);
+  root.setAttribute("width", dw); root.setAttribute("height", dh); root.setAttribute("preserveAspectRatio", "xMidYMid meet");
+  const render = async (css, white) => {
+    const r = root.cloneNode(true);
+    if (css) {
+      const st = doc.createElementNS("http://www.w3.org/2000/svg", "style");
+      st.textContent = css; r.insertBefore(st, r.firstChild);
+    }
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(r)], { type: "image/svg+xml" }));
+    const img = new Image();
+    try { img.src = url; await img.decode(); } catch { throw new ImportError("eParse"); } finally { URL.revokeObjectURL(url); }
+    const c = mk(), x = c.getContext("2d", { willReadFrequently: true });
+    if (white) { x.fillStyle = "#fff"; x.fillRect(0, 0, W, H); }
+    x.drawImage(img, Math.round((W - dw) / 2), Math.round((H - dh) / 2), dw, dh);
+    return { c, x, im: x.getImageData(0, 0, W, H) };
+  };
+  const fills = await render("", true), strokes = await render("*{fill:none !important}image{display:none !important}", false);
+  const d = fills.im.data, s = strokes.im.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), L = 0.299 * r + 0.587 * g + 0.114 * b;
+    let a = (170 - L) / 80;                                                   // dark -> line, light -> nothing
+    if (L >= 60 && mx) a *= 1 - Math.min(1, Math.max(0, ((mx - Math.min(r, g, b)) / mx - 0.35) / 0.3));   // saturated colour fills are not lines
+    d[i] = d[i + 1] = d[i + 2] = 0;
+    d[i + 3] = Math.max(Math.round(255 * Math.min(1, Math.max(0, a))), s[i + 3]);   // stroked => line in any colour
+  }
+  fills.x.putImageData(fills.im, 0, 0);
+  return new Promise((res, rej) => fills.c.toBlob(b => b ? res(b) : rej(new ImportError("eParse")), "image/png"));
+}
+async function importBytes(bytes) {
+  if (bytes.length > MAX_BYTES) throw new ImportError("eSize");
+  if (customs.length >= MAX_CUSTOM) throw new ImportError("eLimit");
+  const kind = MalenImport.sniff(bytes);
+  if (!kind) throw new ImportError("eType");
+  let svg;
+  if (kind === "svg") svg = new TextDecoder().decode(bytes);
+  else {
+    try { svg = MalenImport.epsToSvg(MalenImport.extractEps(bytes)).svg; }
+    catch (e) { throw new ImportError(e.code || "eEmpty"); }
+  }
+  const blob = await svgToMask(svg);
+  const c = { id: "u:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), blob, url: URL.createObjectURL(blob) };
+  customs.push(c);
+  await saveCustoms();
+  renderCustomTiles();
+  closeImport();
+  await useTemplate(c.id);
+}
+function importStatus(msg, err) { const p = $("importStatus"); p.textContent = msg || ""; p.classList.toggle("err", !!err); }
+async function runImport(job) {
+  importStatus(T.working);
+  $("importGo").disabled = $("importFileBtn").disabled = true;
+  try { await job(); }
+  catch (e) { console.error(e); importStatus(T[e instanceof ImportError ? e.code : "eParse"] || T.eParse, true); }
+  finally { $("importGo").disabled = $("importFileBtn").disabled = false; }
+}
+function openImport() { closePicker(); importStatus(""); $("importUrl").value = ""; $("importDlg").hidden = false; }
+function closeImport() { $("importDlg").hidden = true; }
+$("importBtn").addEventListener("click", openImport);
+$("closeImport").addEventListener("click", closeImport);
+$("importDlg").addEventListener("click", e => { if (e.target.id === "importDlg") closeImport(); });
+$("importFileBtn").addEventListener("click", () => $("importFile").click());
+$("importFile").addEventListener("change", e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (f) runImport(async () => importBytes(new Uint8Array(await f.arrayBuffer())));
+});
+$("importForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const raw = $("importUrl").value.trim();
+  let u; try { u = new URL(raw); } catch { u = null; }
+  if (!u || !/^(https?:|data:)$/.test(u.protocol)) return importStatus(T.eUrl, true);
+  runImport(async () => {
+    let res;
+    try { res = await fetch(u.href, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" }); } catch { throw new ImportError("eFetch"); }
+    if (!res.ok) throw new ImportError("eFetch");
+    if (Number(res.headers.get("content-length")) > MAX_BYTES) throw new ImportError("eSize");
+    await importBytes(new Uint8Array(await res.arrayBuffer()));
+  });
+});
 /* ---------- view mode: save + share ---------- */
 let viewing = false, picture = null;   // picture: Promise<Blob> of the finished image, rendered once per view
 function exportCanvas() {
@@ -575,13 +984,13 @@ function setViewing(on) {
   if (on === viewing) return;
   viewing = on;
   if (stroke) cancelStroke();
-  hideConfirm();
+  hideConfirm(); hideSizePop();
   document.body.classList.toggle("viewing", on);
   $("viewBtn").setAttribute("aria-label", on ? "Weitermalen" : "Anschauen");
   // The drawing can't change while viewing, so render the image now: share() must run close to the tap
   // (browsers require a recent user gesture), not after a slow encode.
   picture = on && !androidApp ? new Promise(res => exportCanvas().toBlob(res, "image/png")) : null;
-  fit();
+  placePanels(); fit();
 }
 const pictureName = () => `malen-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.png`;
 const pictureBase64 = () => exportCanvas().toDataURL("image/png").split(",")[1];
@@ -653,10 +1062,19 @@ async function loadTemplate(id) {
   tctx.clearRect(0, 0, W, H);
   tplAlpha = null;
   if (id) {
-    const img = new Image();
-    img.src = `templates/${id}.svg`;
-    try { await img.decode(); } catch { tplId = ""; redraw(); return; }
-    tctx.drawImage(img, 0, 0, W, H);
+    try {
+      if (id.startsWith("u:")) {
+        const c = customs.find(x => x.id === id);
+        if (!c) throw new Error("custom template is gone");
+        const bmp = await createImageBitmap(c.blob);
+        tctx.drawImage(bmp, 0, 0, W, H); bmp.close();
+      } else {
+        const img = new Image();
+        img.src = `templates/${id}.svg`;
+        await img.decode();
+        tctx.drawImage(img, 0, 0, W, H);
+      }
+    } catch (e) { console.error(e); tplId = ""; redraw(); return; }
     const d = tctx.getImageData(0, 0, W, H).data, a = new Uint8Array(W * H);
     for (let i = 0, j = 0; i < a.length; i++, j += 4) a[i] = d[j + 3] * (765 - d[j] - d[j + 1] - d[j + 2]) / 765;
     tplAlpha = a;
@@ -684,6 +1102,7 @@ addEventListener("pagehide", () => { if (saveTimer) { clearTimeout(saveTimer); p
 async function restore() {
   let saved = null;
   try { saved = await idb("readonly", s => s.get("drawing")); } catch (e) { console.error(e); }
+  await loadCustoms();
   await loadTemplate(saved ? saved.tpl : "unicorn");
   if (saved && saved.blob) {
     try { const bmp = await createImageBitmap(saved.blob); pctx.drawImage(bmp, 0, 0); bmp.close(); } catch (e) { console.error(e); }
@@ -691,26 +1110,19 @@ async function restore() {
   redraw();
 }
 
-/* ---------- full screen suggestion ---------- */
-// Browser tabs only: shown whenever the page isn't full screen (on load and after leaving it), unless dismissed for this session.
-// Skipped in the installed app (any non-browser display mode, iOS home-screen) and where the Fullscreen API is missing (iPhone Safari).
+/* ---------- full screen button (top right): browser tabs only, hidden while full screen ---------- */
+// Not shown in the installed app / Android WebView (already full screen) or where the Fullscreen API is missing (iPhone Safari).
 const de = document.documentElement;
 const requestFs = de.requestFullscreen || de.webkitRequestFullscreen;
 const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 // Evaluated once at load: Chrome also reports display-mode "fullscreen" for a tab in API full screen.
 const inApp = androidApp || navigator.standalone === true || !matchMedia("(display-mode: browser)").matches;
-let fsDismissed = sessionStorage.getItem("malen-fs-no") === "1";
-function suggestFullscreen() { $("fsPrompt").hidden = inApp || !requestFs || fsDismissed || isFs() || !$("picker").hidden || !$("colorEdit").hidden; }
-$("fsGo").addEventListener("click", () => {
-  $("fsPrompt").hidden = true;
-  Promise.resolve(requestFs.call(de, { navigationUI: "hide" })).catch(() => {});
-});
-$("fsNo").addEventListener("click", () => { fsDismissed = true; sessionStorage.setItem("malen-fs-no", "1"); $("fsPrompt").hidden = true; });
-$("fsPrompt").addEventListener("click", e => { if (e.target.id === "fsPrompt") $("fsNo").click(); });
-for (const t of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(t, () => setTimeout(suggestFullscreen, 400));
-setTimeout(suggestFullscreen, 600);
+const updateFs = () => { $("fsBtn").hidden = inApp || !requestFs || isFs(); };
+$("fsBtn").addEventListener("click", () => { Promise.resolve(requestFs.call(de, { navigationUI: "hide" })).catch(() => {}); });
+for (const t of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(t, updateFs);
+updateFs();
 
-setSlot(slot); setTool(tool);
+setSlot(slot); setStamp(stampIdx); setTool(tool);
 addEventListener("resize", resize);
 resize();
 restore();

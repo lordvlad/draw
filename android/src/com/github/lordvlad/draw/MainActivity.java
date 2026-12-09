@@ -32,6 +32,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.ValueCallback;
 import android.webkit.WebViewClient;
 import java.io.IOException;
 import java.io.File;
@@ -49,6 +50,8 @@ import java.io.OutputStream;
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.malen.local";
+    private static final int REQ_FILE = 71;
+    private ValueCallback<Uri[]> fileCallback;
     /** Hide status and navigation bars (kids' games, drawing apps...). */
     private static final boolean IMMERSIVE = true;
     /** Touch-heavy apps (drawing, games): no long-press selection/haptics and no pinch-zoom of the page. */
@@ -64,7 +67,7 @@ public class MainActivity extends Activity {
 
         web = new WebView(this);
         web.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        web.setBackgroundColor(android.graphics.Color.parseColor("#7be0ff"));
+        web.setBackgroundColor(android.graphics.Color.parseColor("#f6f6f3"));
         if (KIOSK_TOUCH) {
             web.setLongClickable(false);
             web.setOnLongClickListener(new View.OnLongClickListener() {
@@ -95,7 +98,21 @@ public class MainActivity extends Activity {
         if (KIOSK_TOUCH) { s.setSupportZoom(false); s.setBuiltInZoomControls(false); }
         s.setUserAgentString(s.getUserAgentString() + " malenApp/1.0");
 
-        web.setWebChromeClient(new WebChromeClient());
+        // <input type=file> (template upload) does nothing in a WebView unless the app opens the system file picker itself.
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = callback;
+                try {
+                    startActivityForResult(params.createIntent(), REQ_FILE);
+                } catch (Exception e) {
+                    fileCallback = null;
+                    return false;
+                }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
@@ -329,6 +346,13 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
     @Override protected void onPause() { super.onPause(); if (web != null) web.onPause(); }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode != REQ_FILE) { super.onActivityResult(requestCode, resultCode, data); return; }
+        if (fileCallback != null) fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+        fileCallback = null;
+    }
 
     @Override
     protected void onDestroy() {
