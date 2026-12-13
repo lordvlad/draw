@@ -130,6 +130,29 @@
   #importGo svg { width:100%; height:100%; display:block; }
   #importStatus { min-height:1.5em; margin:16px 0 0; font-weight:700; font-size:16px; line-height:1.35; }
   #importStatus.err { color:#c92a2a; }
+  /* ZIP archive: file tree with checkboxes */
+  #zipName { overflow-wrap:anywhere; }
+  .zipbar { display:flex; gap:8px; margin:0 0 10px; }
+  .zipbar button, #zipBack { font:inherit; font-weight:800; font-size:16px; color:var(--navy); background:#fff; border:3px solid var(--navy); border-radius:14px;
+                             padding:6px 14px; box-shadow:0 3px 0 var(--navy); cursor:pointer; }
+  #zipAdd { flex:1; font:inherit; font-weight:900; font-size:20px; color:#fff; background:#2fc65a; border:4px solid var(--navy); border-radius:999px;
+            padding:.4em 1em; box-shadow:0 4px 0 var(--navy); cursor:pointer; }
+  #zipAdd:disabled { background:#adb5bd; box-shadow:none; opacity:.7; }
+  .zipfoot { display:flex; gap:10px; margin-top:12px; }
+  #zipTree { text-align:left; max-height:min(46vh, 360px); overflow:auto; border:4px solid var(--navy); border-radius:16px; padding:6px 8px; touch-action:pan-y;
+             overscroll-behavior:contain; background:#fff; }
+  #zipTree ul { list-style:none; margin:0; padding:0 0 0 20px; }
+  #zipTree > ul { padding-left:0; }
+  .zrow { display:flex; align-items:center; gap:8px; min-height:44px; padding:2px 4px; border-radius:10px; font-weight:700; font-size:16px; cursor:pointer; }
+  .zrow input { width:26px; height:26px; flex:none; accent-color:#2fc65a; }
+  .zrow .nm { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .zrow .sz { flex:none; font-size:13px; font-weight:600; opacity:.6; }
+  .zrow.off { opacity:.45; }
+  .zrow.done .nm::after { content:" ✓"; color:#2f9e44; }
+  .zrow.fail .nm::after { content:" ✗"; color:#c92a2a; }
+  .caret { flex:none; width:0; height:0; margin:0 6px 0 4px; border:solid transparent; border-width:7px 0 7px 11px; border-left-color:var(--navy); transition:transform .15s; }
+  .dir:not(.closed) > .zrow .caret { transform:rotate(90deg); }
+  .dir.closed > ul { display:none; }
   #closeImport { position:absolute; top:10px; right:10px; width:48px; height:48px; padding:7px; border-radius:50%; border:4px solid var(--navy); background:#fff; cursor:pointer; }
   #closeImport svg { width:100%; height:100%; }
   #grid { clear:both; }
@@ -287,14 +310,22 @@
 <div id="importDlg" hidden>
   <div class="card">
     <button id="closeImport" data-i18n-label="close"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round"><path d="M13 13 L35 35 M35 13 L13 35"/></svg></button>
-    <h2 data-i18n="importTitle"></h2>
-    <button id="importFileBtn" type="button"><svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M24 33 V9 M14 19 L24 9 L34 19"/><path d="M7 30 V41 H41 V30"/></svg><span data-i18n="chooseFile"></span></button>
-    <input id="importFile" type="file" hidden accept=".svg,.eps,.epsf,.ps,image/svg+xml,application/postscript,application/eps">
-    <div class="or" data-i18n="or"></div>
-    <form id="importForm" autocomplete="off">
-      <input id="importUrl" type="url" inputmode="url" data-i18n-ph="urlPh" data-i18n-label="urlLabel">
-      <button id="importGo" type="submit" data-i18n-label="load"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 24 H38 M26 12 L38 24 L26 36"/></svg></button>
-    </form>
+    <div id="importMain">
+      <h2 data-i18n="importTitle"></h2>
+      <button id="importFileBtn" type="button"><svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M24 33 V9 M14 19 L24 9 L34 19"/><path d="M7 30 V41 H41 V30"/></svg><span data-i18n="chooseFile"></span></button>
+      <input id="importFile" type="file" hidden accept=".svg,.eps,.epsf,.ps,.zip,image/svg+xml,application/postscript,application/eps,application/zip,application/x-zip-compressed">
+      <div class="or" data-i18n="or"></div>
+      <form id="importForm" autocomplete="off">
+        <input id="importUrl" type="url" inputmode="url" data-i18n-ph="urlPh" data-i18n-label="urlLabel">
+        <button id="importGo" type="submit" data-i18n-label="load"><svg viewBox="0 0 48 48" fill="none" stroke="#1b2a6b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 24 H38 M26 12 L38 24 L26 36"/></svg></button>
+      </form>
+    </div>
+    <div id="zipPane" hidden>
+      <h2 id="zipName"></h2>
+      <div class="zipbar"><button id="zipAll" type="button" data-i18n="selectAll"></button><button id="zipNone" type="button" data-i18n="selectNone"></button></div>
+      <div id="zipTree" role="tree"></div>
+      <div class="zipfoot"><button id="zipBack" type="button" data-i18n="back"></button><button id="zipAdd" type="button"><span data-i18n="add"></span> (<span id="zipCount">0</span>)</button></div>
+    </div>
     <p id="importStatus" role="status"></p>
   </div>
 </div>
@@ -308,20 +339,28 @@ const androidApp = !!window.AndroidBridge;
 const STRINGS = {
   de: { apk: "Android-App holen", donate: "Spendiere uns einen Kaffee", kofi: "Auf Ko-fi unterstützen", close: "Schließen", answer: "Antwort",
         gate: "Für Erwachsene: Löse die Aufgabe, um fortzufahren.", fullscreen: "Vollbild", layout: "Werkzeuge anordnen", done: "Fertig",
-        reset: "Zurücksetzen", stamp: "Stempel", import: "Eigene Vorlage hinzufügen", importTitle: "Eigene Vorlage", chooseFile: "Datei wählen (SVG, EPS)",
-        or: "oder Link", urlPh: "https://…/bild.svg", urlLabel: "Link zu einer SVG- oder EPS-Datei", load: "Laden", working: "Wird umgewandelt …",
-        eType: "Das ist keine SVG- oder EPS-Datei.", eSize: "Die Datei ist zu groß (höchstens 8 MB).", eParse: "Die Datei konnte nicht gelesen werden.",
+        reset: "Zurücksetzen", stamp: "Stempel", import: "Eigene Vorlage hinzufügen", importTitle: "Eigene Vorlage", chooseFile: "Datei wählen (SVG, EPS, ZIP)",
+        or: "oder Link", urlPh: "https://…/bild.svg", urlLabel: "Link zu einer SVG-, EPS- oder ZIP-Datei", load: "Laden", working: "Wird umgewandelt …",
+        eType: "Das ist keine SVG-, EPS- oder ZIP-Datei.", eSize: "Die Datei ist zu groß (höchstens 8 MB, ZIP 50 MB).", eParse: "Die Datei konnte nicht gelesen werden.",
         eFetch: "Der Link konnte nicht geladen werden (offline oder die Seite erlaubt es nicht). Lade die Datei herunter und wähle sie aus.",
         eUrl: "Bitte einen Link mit https:// eingeben.", eLimit: "Du hast schon 30 eigene Vorlagen. Lösche zuerst eine.", eEmpty: "In der Datei wurde keine Zeichnung gefunden (Text und Bilder werden nicht unterstützt).",
-        eCompressed: "Diese EPS-Datei enthält komprimierte Daten und kann nicht umgewandelt werden. Exportiere sie als SVG.", eSlow: "Die Datei ist zu komplex." },
+        eCompressed: "Diese EPS-Datei enthält komprimierte Daten und kann nicht umgewandelt werden. Exportiere sie als SVG.", eSlow: "Die Datei ist zu komplex.",
+        selectAll: "Alle", selectNone: "Keine", add: "Hinzufügen", back: "Zurück", eZip: "Das ZIP-Archiv konnte nicht gelesen werden.",
+        eZipEmpty: "Im Archiv sind keine SVG- oder EPS-Dateien.", eZipSupport: "Dieses Gerät kann ZIP-Dateien nicht entpacken.",
+        eLimitMany: "Es passen nur noch {n} weitere Vorlagen hinein (höchstens 30).", encrypted: "verschlüsselt", unsupportedFile: "nicht unterstützt",
+        tooBig: "zu groß", partial: "{ok} hinzugefügt, {bad} nicht lesbar (✗)." },
   en: { apk: "Get the Android app", donate: "Buy me a coffee", kofi: "Support on Ko-fi", close: "Close", answer: "Answer",
         gate: "For grown-ups: solve this to continue.", fullscreen: "Full screen", layout: "Arrange tools", done: "Done",
-        reset: "Reset", stamp: "Stamp", import: "Add your own template", importTitle: "Your own template", chooseFile: "Choose file (SVG, EPS)",
-        or: "or a link", urlPh: "https://…/picture.svg", urlLabel: "Link to an SVG or EPS file", load: "Load", working: "Converting …",
-        eType: "That is not an SVG or EPS file.", eSize: "The file is too big (8 MB at most).", eParse: "The file could not be read.",
+        reset: "Reset", stamp: "Stamp", import: "Add your own template", importTitle: "Your own template", chooseFile: "Choose file (SVG, EPS, ZIP)",
+        or: "or a link", urlPh: "https://…/picture.svg", urlLabel: "Link to an SVG, EPS or ZIP file", load: "Load", working: "Converting …",
+        eType: "That is not an SVG, EPS or ZIP file.", eSize: "The file is too big (8 MB at most, ZIP 50 MB).", eParse: "The file could not be read.",
         eFetch: "The link could not be loaded (offline, or the site does not allow it). Download the file and choose it instead.",
         eUrl: "Please enter a link starting with https://.", eLimit: "You already have 30 own templates. Delete one first.", eEmpty: "No drawing found in the file (text and images are not supported).",
-        eCompressed: "This EPS file contains compressed data and cannot be converted. Export it as SVG instead.", eSlow: "The file is too complex." },
+        eCompressed: "This EPS file contains compressed data and cannot be converted. Export it as SVG instead.", eSlow: "The file is too complex.",
+        selectAll: "All", selectNone: "None", add: "Add", back: "Back", eZip: "The ZIP archive could not be read.",
+        eZipEmpty: "The archive has no SVG or EPS files.", eZipSupport: "This device cannot unpack ZIP files.",
+        eLimitMany: "Only {n} more templates fit (30 at most).", encrypted: "encrypted", unsupportedFile: "not supported",
+        tooBig: "too big", partial: "{ok} added, {bad} could not be read (✗)." },
 };
 const T = STRINGS[document.documentElement.lang] || STRINGS.en;
 for (const e of document.querySelectorAll("[data-i18n]")) e.textContent = T[e.dataset.i18n];
@@ -632,7 +671,7 @@ document.addEventListener("selectstart", e => {
   const el = e.target.nodeType === Node.ELEMENT_NODE ? e.target : e.target.parentElement;
   if (!el?.closest("#donate")) e.preventDefault();
 });
-document.addEventListener("touchmove", e => { if (!e.target.closest(".box, #donate")) e.preventDefault(); }, { passive: false });
+document.addEventListener("touchmove", e => { if (!e.target.closest(".box, #donate, #importDlg")) e.preventDefault(); }, { passive: false });
 
 /* ---------- UI ---------- */
 function setTool(t) {
@@ -921,11 +960,12 @@ async function svgToMask(svgText) {
   fills.x.putImageData(fills.im, 0, 0);
   return new Promise((res, rej) => fills.c.toBlob(b => b ? res(b) : rej(new ImportError("eParse")), "image/png"));
 }
-async function importBytes(bytes) {
+const MAX_ZIP = 50 * 1024 * 1024;
+// One SVG/EPS file -> a custom template record (not yet stored).
+async function makeCustom(bytes) {
   if (bytes.length > MAX_BYTES) throw new ImportError("eSize");
-  if (customs.length >= MAX_CUSTOM) throw new ImportError("eLimit");
   const kind = MalenImport.sniff(bytes);
-  if (!kind) throw new ImportError("eType");
+  if (kind !== "svg" && kind !== "eps") throw new ImportError("eType");
   let svg;
   if (kind === "svg") svg = new TextDecoder().decode(bytes);
   else {
@@ -933,30 +973,129 @@ async function importBytes(bytes) {
     catch (e) { throw new ImportError(e.code || "eEmpty"); }
   }
   const blob = await svgToMask(svg);
-  const c = { id: "u:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), blob, url: URL.createObjectURL(blob) };
+  return { id: "u:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), blob, url: URL.createObjectURL(blob) };
+}
+async function importBytes(bytes, name) {
+  if (bytes.length > MAX_ZIP) throw new ImportError("eSize");
+  if (customs.length >= MAX_CUSTOM) throw new ImportError("eLimit");
+  if (MalenImport.sniff(bytes) === "zip") return showZip(bytes, name);
+  const c = await makeCustom(bytes);
   customs.push(c);
   await saveCustoms();
   renderCustomTiles();
   closeImport();
   await useTemplate(c.id);
 }
+
+/* ZIP archives: browse the files as a tree and pick which ones to add */
+const zipKind = n => /\.svg$/i.test(n) ? "svg" : /\.(eps|epsf|ps)$/i.test(n) ? "eps" : null;
+const fmtSize = n => n < 1024 ? n + " B" : n < 1048576 ? Math.round(n / 1024) + " KB" : (n / 1048576).toFixed(1) + " MB";
+let zip = null;   // { bytes, files: [{ entry, box, row, selectable, done }], folders: [{ box, files }] }
+function renderZipLevel(node) {
+  const ul = document.createElement("ul"), files = [];
+  const kids = [...node.kids.values()].sort((a, b) => (!!b.kids - !!a.kids) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  for (const k of kids) {
+    const li = document.createElement("li"), row = document.createElement("label"), box = document.createElement("input"), nm = document.createElement("span");
+    row.className = "zrow"; box.type = "checkbox"; nm.className = "nm"; nm.textContent = k.name;
+    if (k.kids) {
+      const sub = renderZipLevel(k), folder = { box, files: sub.files }, caret = document.createElement("i");
+      if (!sub.files.length) continue;   // empty folders are noise
+      files.push(...sub.files); zip.folders.push(folder);
+      li.className = "dir"; caret.className = "caret";
+      caret.addEventListener("click", e => { e.preventDefault(); li.classList.toggle("closed"); });
+      box.addEventListener("change", () => { for (const f of folder.files) if (f.selectable) f.box.checked = box.checked; syncZip(); });
+      row.append(caret, box, nm); li.append(row, sub.ul);
+    } else {
+      const e = k.entry, kind = zipKind(k.name), sz = document.createElement("span");
+      const why = !kind ? T.unsupportedFile : e.encrypted ? T.encrypted : e.method !== 0 && e.method !== 8 ? T.unsupportedFile : e.size > MAX_BYTES ? T.tooBig : "";
+      const rec = { entry: e, box, row, selectable: !why, done: false };
+      box.checked = rec.selectable; box.disabled = !rec.selectable;
+      sz.className = "sz"; sz.textContent = why || fmtSize(e.size);
+      if (why) row.classList.add("off");
+      box.addEventListener("change", syncZip);
+      row.append(box, nm, sz); li.append(row);
+      zip.files.push(rec); files.push(rec);
+    }
+    ul.append(li);
+  }
+  return { ul, files };
+}
+function syncZip() {
+  for (const f of zip.folders) {
+    const sel = f.files.filter(x => x.selectable), on = sel.filter(x => x.box.checked).length;
+    f.box.disabled = !sel.length; f.box.checked = sel.length > 0 && on === sel.length; f.box.indeterminate = on > 0 && on < sel.length;
+  }
+  const n = zip.files.filter(x => x.selectable && x.box.checked && !x.done).length;
+  $("zipAdd").disabled = n === 0; $("zipCount").textContent = n;
+}
+function showZip(bytes, name) {
+  let entries;
+  try { entries = MalenImport.readZip(bytes); } catch (e) { throw new ImportError(e.code || "eZip"); }
+  const root = { kids: new Map() };
+  for (const e of entries) {
+    if (/(^|\/)(__MACOSX|\.DS_Store|Thumbs\.db)(\/|$)/.test(e.name)) continue;   // OS junk
+    const parts = e.name.split("/").filter(Boolean);
+    let n = root;
+    parts.forEach((part, i) => {
+      const leaf = i === parts.length - 1 && !e.dir;
+      if (!n.kids.has(part)) n.kids.set(part, leaf ? { name: part, entry: e } : { name: part, kids: new Map() });
+      n = n.kids.get(part);
+    });
+  }
+  zip = { bytes, files: [], folders: [] };
+  const tree = $("zipTree");
+  tree.textContent = "";
+  tree.append(renderZipLevel(root).ul);
+  if (!zip.files.some(f => f.selectable)) { zip = null; throw new ImportError("eZipEmpty"); }
+  $("zipName").textContent = name || "ZIP";
+  $("importMain").hidden = true; $("zipPane").hidden = false;
+  importStatus("");
+  syncZip();
+}
+function leaveZip() { zip = null; $("zipPane").hidden = true; $("importMain").hidden = false; importStatus(""); }
+$("zipAll").addEventListener("click", () => { for (const f of zip.files) if (f.selectable && !f.done) f.box.checked = true; syncZip(); });
+$("zipNone").addEventListener("click", () => { for (const f of zip.files) f.box.checked = false; syncZip(); });
+$("zipBack").addEventListener("click", leaveZip);
+$("zipAdd").addEventListener("click", () => {
+  const picks = zip.files.filter(f => f.selectable && f.box.checked && !f.done), room = MAX_CUSTOM - customs.length;
+  if (picks.length > room) return importStatus(T.eLimitMany.replace("{n}", room), true);
+  runImport(async () => {
+    const added = [], bad = [];
+    for (const [i, f] of picks.entries()) {
+      importStatus(`${T.working} ${i + 1}/${picks.length}`);
+      f.row.classList.remove("fail"); f.row.title = "";
+      try {
+        const c = await makeCustom(await MalenImport.inflateEntry(zip.bytes, f.entry, MAX_BYTES));
+        customs.push(c); added.push(c);
+        f.done = true; f.box.checked = false; f.box.disabled = true; f.row.classList.add("done");
+      } catch (e) { console.error(e); bad.push(f); f.row.classList.add("fail"); f.row.title = T[e.code] || T.eParse; }
+    }
+    if (added.length) { await saveCustoms(); renderCustomTiles(); }
+    syncZip();
+    if (bad.length) return importStatus(T.partial.replace("{ok}", added.length).replace("{bad}", bad.length), true);
+    closeImport();
+    if (added.length === 1) await useTemplate(added[0].id); else openPicker();
+  });
+});
+
 function importStatus(msg, err) { const p = $("importStatus"); p.textContent = msg || ""; p.classList.toggle("err", !!err); }
 async function runImport(job) {
   importStatus(T.working);
-  $("importGo").disabled = $("importFileBtn").disabled = true;
+  const btns = [$("importGo"), $("importFileBtn"), $("zipBack"), $("zipAdd")];
+  for (const b of btns) b.disabled = true;
   try { await job(); }
   catch (e) { console.error(e); importStatus(T[e instanceof ImportError ? e.code : "eParse"] || T.eParse, true); }
-  finally { $("importGo").disabled = $("importFileBtn").disabled = false; }
+  finally { for (const b of btns) b.disabled = false; if (zip) syncZip(); }
 }
-function openImport() { closePicker(); importStatus(""); $("importUrl").value = ""; $("importDlg").hidden = false; }
-function closeImport() { $("importDlg").hidden = true; }
+function openImport() { closePicker(); leaveZip(); $("importUrl").value = ""; $("importDlg").hidden = false; }
+function closeImport() { $("importDlg").hidden = true; leaveZip(); }
 $("importBtn").addEventListener("click", openImport);
 $("closeImport").addEventListener("click", closeImport);
 $("importDlg").addEventListener("click", e => { if (e.target.id === "importDlg") closeImport(); });
 $("importFileBtn").addEventListener("click", () => $("importFile").click());
 $("importFile").addEventListener("change", e => {
   const f = e.target.files[0]; e.target.value = "";
-  if (f) runImport(async () => importBytes(new Uint8Array(await f.arrayBuffer())));
+  if (f) runImport(async () => importBytes(new Uint8Array(await f.arrayBuffer()), f.name));
 });
 $("importForm").addEventListener("submit", e => {
   e.preventDefault();
@@ -967,8 +1106,9 @@ $("importForm").addEventListener("submit", e => {
     let res;
     try { res = await fetch(u.href, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" }); } catch { throw new ImportError("eFetch"); }
     if (!res.ok) throw new ImportError("eFetch");
-    if (Number(res.headers.get("content-length")) > MAX_BYTES) throw new ImportError("eSize");
-    await importBytes(new Uint8Array(await res.arrayBuffer()));
+    if (Number(res.headers.get("content-length")) > MAX_ZIP) throw new ImportError("eSize");
+    let name = "ZIP"; try { name = decodeURIComponent(u.pathname.split("/").pop()) || name; } catch { /* keep default */ }
+    await importBytes(new Uint8Array(await res.arrayBuffer()), name);
   });
 });
 /* ---------- view mode: save + share ---------- */

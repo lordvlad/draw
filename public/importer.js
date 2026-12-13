@@ -10,7 +10,9 @@
 //
 // API (classic script, no DOM needed):  MalenImport.epsToSvg(text) -> { svg, warnings }
 //                                       MalenImport.extractEps(bytes) -> string (unwraps DOS EPS binary headers)
-//                                       MalenImport.sniff(bytes) -> "svg" | "eps" | null
+//                                       MalenImport.sniff(bytes) -> "svg" | "eps" | "zip" | null
+//                                       MalenImport.readZip(bytes) -> entries [{ name, dir, size, csize, method, encrypted, offset }]
+//                                       MalenImport.inflateEntry(bytes, entry, maxBytes) -> Promise<Uint8Array>
 (function (root) {
 "use strict";
 
@@ -594,6 +596,7 @@ function extractEps(bytes) {
   return latin1(bytes);
 }
 function sniff(bytes) {
+  if (bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && (bytes[2] === 3 || bytes[2] === 5) && (bytes[3] === 4 || bytes[3] === 6)) return "zip";
   if (bytes.length > 4 && bytes[0] === 0xc5 && bytes[1] === 0xd0 && bytes[2] === 0xd3 && bytes[3] === 0xc6) return "eps";
   const head = latin1(bytes, 0, Math.min(bytes.length, 4096));
   if (/^\s*%!/.test(head)) return "eps";
@@ -601,5 +604,65 @@ function sniff(bytes) {
   return null;
 }
 
-root.MalenImport = { epsToSvg, extractEps, sniff };
+/* ----------------------------------------------------------------- ZIP files */
+// Just enough ZIP to browse an archive and pull single entries out of it: central directory + stored/deflate entries.
+// ZIP64 and encryption are not supported (entries are flagged so the UI can grey them out). Inflating uses the browser's
+// DecompressionStream("deflate-raw"), so no library is bundled. Names are only displayed, never used as paths.
+function fail(code) { const e = new Error(code); e.code = code; throw e; }
+function zipName(bytes, utf8) {
+  if (utf8) return new TextDecoder().decode(bytes);
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return latin1(bytes); }
+}
+function readZip(bytes) {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= 0 && i >= bytes.length - 22 - 65535; i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) fail("eZip");
+  const total = dv.getUint16(eocd + 10, true), cdOff = dv.getUint32(eocd + 16, true);
+  if (total === 0xffff || cdOff === 0xffffffff || total > 20000) fail("eZip");
+  const entries = [];
+  for (let i = 0, p = cdOff; i < total; i++) {
+    if (p + 46 > bytes.length || dv.getUint32(p, true) !== 0x02014b50) fail("eZip");
+    const flags = dv.getUint16(p + 8, true), n = dv.getUint16(p + 28, true), m = dv.getUint16(p + 30, true), k = dv.getUint16(p + 32, true);
+    if (p + 46 + n > bytes.length) fail("eZip");
+    const name = zipName(bytes.subarray(p + 46, p + 46 + n), !!(flags & 0x800));
+    entries.push({
+      name, dir: name.endsWith("/"), method: dv.getUint16(p + 10, true), encrypted: !!(flags & 1),
+      csize: dv.getUint32(p + 20, true), size: dv.getUint32(p + 24, true), offset: dv.getUint32(p + 42, true),
+    });
+    p += 46 + n + m + k;
+  }
+  return entries;
+}
+async function inflateEntry(bytes, entry, maxBytes) {
+  if (entry.encrypted || entry.csize === 0xffffffff || entry.size === 0xffffffff || entry.offset + 30 > bytes.length) fail("eZip");
+  if (entry.size > maxBytes) fail("eSize");
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (dv.getUint32(entry.offset, true) !== 0x04034b50) fail("eZip");
+  const start = entry.offset + 30 + dv.getUint16(entry.offset + 26, true) + dv.getUint16(entry.offset + 28, true);
+  if (start + entry.csize > bytes.length) fail("eZip");
+  const data = bytes.subarray(start, start + entry.csize);
+  if (entry.method === 0) return data.slice();
+  if (entry.method !== 8) fail("eZip");
+  if (typeof DecompressionStream === "undefined") fail("eZipSupport");
+  // The declared size can lie (zip bombs), so enforce the limit on what actually comes out of the stream.
+  const reader = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+  const chunks = [];
+  let got = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      got += value.length;
+      if (got > maxBytes) { await reader.cancel(); fail("eSize"); }
+      chunks.push(value);
+    }
+  } catch (e) { if (e && e.code) throw e; fail("eZip"); }
+  const out = new Uint8Array(got);
+  let at = 0;
+  for (const c of chunks) { out.set(c, at); at += c.length; }
+  return out;
+}
+
+root.MalenImport = { epsToSvg, extractEps, sniff, readZip, inflateEntry };
 })(typeof globalThis !== "undefined" ? globalThis : this);
